@@ -62,7 +62,7 @@ function StatCard({
         {unidad && <span className="stat-unidad">{unidad}</span>}
       </div>
       {delta != null && Number.isFinite(delta) && (
-        <div className="stat-delta" style={deltaSemantico ? { color: delta >= 0 ? "#15803d" : "#b91c1c" } : undefined}>
+        <div className="stat-delta" style={deltaSemantico ? { color: delta >= 0 ? "var(--esmeralda-claro)" : "var(--rojo-dato)" } : undefined}>
           {delta >= 0 ? <ArrowUpRight size={11} strokeWidth={2} /> : <ArrowDownRight size={11} strokeWidth={2} />}
           {Math.abs(delta).toFixed(1)}% vs año anterior
         </div>
@@ -256,18 +256,18 @@ export default function Ficha({ ficha, noticias, onClose, onSelect }: { ficha: F
           position: "relative",
           flexShrink: 0,
           height: 120,
-          background: foto ? `url(${foto}) center/cover` : "linear-gradient(135deg, #001849, #0050cb)",
+          background: foto ? `url(${foto}) center/cover` : "linear-gradient(135deg, #241d1a, #6d0f20)",
         }}
       >
-        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,24,73,0) 30%, rgba(0,24,73,.78))" }} />
+        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(22,17,15,0) 30%, rgba(22,17,15,.82))" }} />
         <button
           onClick={onClose}
-          style={{ position: "absolute", top: 12, right: 12, color: "white", background: "rgba(255,255,255,.18)", backdropFilter: "blur(4px)", border: 0, width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 999, cursor: "pointer" }}
+          style={{ position: "absolute", top: 12, right: 12, color: "var(--text)", background: "rgba(244,239,232,.16)", backdropFilter: "blur(4px)", border: 0, width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 999, cursor: "pointer" }}
         >
           <X size={16} strokeWidth={2} />
         </button>
-        <div style={{ position: "absolute", left: 20, right: 20, bottom: 14, color: "white" }}>
-          <div style={{ fontFamily: "'Hanken Grotesk', sans-serif", fontSize: 22, fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.1, textShadow: "0 1px 3px rgba(0,0,0,.5)" }}>{ficha.nombre}</div>
+        <div style={{ position: "absolute", left: 20, right: 20, bottom: 14, color: "var(--text)" }}>
+          <div className="serif" style={{ fontSize: 30, lineHeight: 1.02, textShadow: "0 1px 4px rgba(0,0,0,.6)" }}>{ficha.nombre}</div>
           <div style={{ fontSize: 13, opacity: 0.9, marginTop: 2 }}>
             {ficha.provincia.nombre}
             {ficha.wiki?.gentilicio ? ` · ${ficha.wiki.gentilicio}` : ""}

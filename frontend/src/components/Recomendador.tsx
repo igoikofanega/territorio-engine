@@ -80,7 +80,7 @@ export default function Recomendador({
           className="chip"
           onClick={() => onCambio(i)}
           title={o.desc}
-          style={valor === i ? { background: "var(--accent)", color: "white" } : undefined}
+          style={valor === i ? { background: "var(--oro)", color: "var(--ink)" } : undefined}
         >
           {o.label}
         </button>
@@ -134,7 +134,7 @@ export default function Recomendador({
       <button
         onClick={buscar}
         disabled={cargando}
-        style={{ width: "100%", padding: "8px 0", border: 0, borderRadius: 6, background: "var(--accent)", color: "white", fontWeight: 600, fontSize: 13, cursor: "pointer", opacity: cargando ? 0.6 : 1 }}
+        style={{ width: "100%", padding: "8px 0", border: 0, borderRadius: 6, background: "var(--accent)", color: "#fff", fontWeight: 600, fontSize: 13, cursor: "pointer", opacity: cargando ? 0.6 : 1 }}
       >
         {cargando ? "Buscando…" : "Buscar mi sitio"}
       </button>
@@ -148,7 +148,7 @@ export default function Recomendador({
             <button
               key={r.cod}
               onClick={() => onSelect(r.cod)}
-              style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 10px", margin: "4px 0", border: "1px solid var(--border)", borderRadius: 6, background: "white", cursor: "pointer", font: "inherit" }}
+              style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 10px", margin: "4px 0", border: "1px solid var(--border)", borderRadius: 6, background: "var(--panel-alt)", color: "var(--text)", cursor: "pointer", font: "inherit" }}
             >
               <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
                 <span style={{ color: "var(--text-2)", fontSize: 11, width: 18 }}>{i + 1}.</span>

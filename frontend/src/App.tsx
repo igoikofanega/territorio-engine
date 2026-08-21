@@ -151,9 +151,12 @@ export default function App() {
       fillColor = color(esc.buckets, (f?.properties?.[esc.campo] as number | null) ?? null);
     }
     const seleccionado = codSel != null && f?.properties?.cod_municipio === codSel;
+    // El filete entre municipios es el papel, no blanco: sobre #F5F1EA un trazo
+    // #ffffff se lee como un dato más (una clase clarísima) en vez de como el hueco
+    // entre polígonos. El seleccionado lo marca el oro, que es el color de estado.
     return seleccionado
-      ? { fillColor, weight: 2.5, color: "#0050cb", fillOpacity: 0.9 }
-      : { fillColor, weight: 0.6, color: "#ffffff", fillOpacity: 0.85 };
+      ? { fillColor, weight: 2.6, color: "#c8952a", fillOpacity: 0.95 }
+      : { fillColor, weight: 0.6, color: "#f5f1ea", fillOpacity: 0.9 };
   };
 
   const ambito = provincias.find((p) => p.cod === prov)?.nombre ?? "España";

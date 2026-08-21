@@ -125,7 +125,7 @@ export default function Sidebar({
 
         {modo === "indice" && <PanelPesos pesos={pesos} onChange={onPesos} />}
 
-        {error && <div style={{ color: "#b91c1c", fontSize: 12 }}>{error}</div>}
+        {error && <div style={{ color: "var(--carmin-claro)", fontSize: 12 }}>{error}</div>}
       </div>
 
       <div className="sidebar-pie">
