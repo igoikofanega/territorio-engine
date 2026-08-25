@@ -457,16 +457,17 @@ body {
 
 /* ---------- ficha (drawer) ---------- */
 
+/* La ficha es una COLUMNA, no un panel encima del mapa. Era `position: absolute`
+   pegada a la derecha, así que aparecía justo sobre el municipio que acababas de
+   pulsar: para leer la ficha de un municipio había que dejar de verlo. Ahora el
+   mapa es fluido entre la sidebar y la ficha y nada se solapa. */
 .ficha {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(440px, 100vw); /* 400px se quedaba justo para el cono de Trayectoria */
+  position: relative;
+  flex: 0 0 auto;
+  width: 440px; /* 400px se quedaba justo para el cono de Trayectoria */
   z-index: 1100;
   background: var(--panel);
   border-left: 1px solid var(--border);
-  box-shadow: var(--shadow-lg);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -474,6 +475,20 @@ body {
   /* La entrada Y la salida las anima `motion` (Ficha.tsx envuelto en <m.div> dentro de
      <AnimatePresence> en App.tsx): un @keyframes de CSS solo puede animar la entrada,
      nunca la salida de un componente que React desmonta al instante. */
+}
+
+/* Por debajo de ~900 px, 280 de sidebar + 440 de ficha no dejan mapa que mirar:
+   ahí la ficha vuelve a ser panel encima — y recupera la sombra, porque entonces
+   sí está flotando (docs/design-system.md, «Relieve»). */
+@media (max-width: 900px) {
+  .ficha {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(440px, 100vw);
+    box-shadow: var(--shadow-lg);
+  }
 }
 
 /* cabeceras de sección de la ficha: overline Geist con separador inferior */

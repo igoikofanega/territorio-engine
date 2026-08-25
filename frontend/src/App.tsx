@@ -1,9 +1,7 @@
-import "leaflet/dist/leaflet.css";
-
 import type { Feature, FeatureCollection, GeoJsonProperties } from "geojson";
 import L, { type Layer, type PathOptions } from "leaflet";
 import { AnimatePresence, m } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GeoJSON, MapContainer, ScaleControl, TileLayer, useMap, ZoomControl } from "react-leaflet";
 
 import Ficha from "./components/Ficha";
@@ -31,6 +29,21 @@ const CROSSFADE = {
   transition: { duration: 0.15 },
 } as const;
 
+/** Leaflet solo recalcula su tamaño cuando cambia el de la VENTANA, y desde que la
+ *  ficha es una columna el mapa encoge sin que la ventana se mueva: al abrirla, al
+ *  cerrarla y al plegar la sidebar. Sin esto el lienzo se queda con el ancho viejo
+ *  —mitad del mapa en gris y los clics desplazados respecto a lo que se ve—, así que
+ *  el contenedor se observa y se le avisa. */
+function AjustaAlContenedor() {
+  const map = useMap();
+  useEffect(() => {
+    const ro = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+    ro.observe(map.getContainer());
+    return () => ro.disconnect();
+  }, [map]);
+  return null;
+}
+
 function FitBounds({ geo }: { geo: FeatureCollection | null }) {
   const map = useMap();
   useEffect(() => {
@@ -49,6 +62,8 @@ export default function App() {
   const [anios, setAnios] = useState<number[]>([]);
   const [anioSel, setAnioSel] = useState<number | null>(null);
   const [geo, setGeo] = useState<FeatureCollection | null>(null);
+  // Identidad del coropleta CARGADO, no del que se ha pedido. Ver el <GeoJSON>.
+  const [geoId, setGeoId] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
   const [codSel, setCodSel] = useState<string | null>(null);
@@ -122,6 +137,7 @@ export default function App() {
       .then((r) => r.json())
       .then((g: FeatureCollection) => {
         setGeo(g);
+        setGeoId((n) => n + 1);
         // La cobertura por año no la sirve nadie: se aprende de lo que acaba de
         // llegar. La clave viaja con ella, así que una respuesta que llega tarde
         // —cuando ya se cambió de capa o de provincia— no contamina a la nueva.
@@ -191,6 +207,12 @@ export default function App() {
 
   const pesosDirty = CLAVES_INDICE.some((k) => Math.abs(pesos[k] - PESOS_DEFECTO[k]) > 0.001);
 
+  // `mouseout` se registra UNA vez, al crear la capa, y restaura el estilo con la
+  // `estiloBase` que capturó entonces. Sin esta ref, pasar el ratón por encima del
+  // municipio seleccionado y salir le borraba el anillo de oro: se repintaba con la
+  // función de cuando no había selección.
+  const estiloRef = useRef<(f?: Feature) => PathOptions>(() => ({}));
+
   const estiloBase = (f?: Feature): PathOptions => {
     let fillColor = SIN_DATO;
     if (modo.startsWith("lisa_")) {
@@ -215,6 +237,7 @@ export default function App() {
       ? { fillColor, weight: 2.6, color: "#c8952a", fillOpacity: 0.95 }
       : { fillColor, weight: 0.6, color: "#f5f1ea", fillOpacity: 0.9 };
   };
+  estiloRef.current = estiloBase;
 
   const ambito = provincias.find((p) => p.cod === prov)?.nombre ?? "España";
 
@@ -256,9 +279,14 @@ export default function App() {
           onAbrirSidebar={() => setSidebarAbierta(true)}
           onExport={exportar}
         />
+        {/* Fila de contenido: el mapa y, AL LADO, la ficha. Que la ficha sea una
+            columna y no un panel encima es lo que impide que tape el municipio que
+            se acaba de pulsar — que estaba, siempre, justo debajo de ella. El mapa
+            es fluido entre la sidebar y la ficha (docs/design-system.md). */}
+        <div style={{ flex: 1, display: "flex", minHeight: 0, position: "relative" }}>
         {/* Columna del mapa: el lienzo y, pegada a su borde inferior, la línea de
             tiempo. El año gobierna el mapa, así que vive con él y no en la sidebar. */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
         <div style={{ flex: 1, position: "relative", minHeight: 0 }}>
         <AnimatePresence mode="wait" initial={false}>
         {vista === "resumen" ? (
@@ -278,7 +306,19 @@ export default function App() {
           />
           {geo && (
             <GeoJSON
-              key={`${prov}-${modo}-${anioSel}-${codSel ?? ""}-${modo === "indice" ? CLAVES_INDICE.map((k) => pesos[k].toFixed(2)).join(",") : ""}`}
+              /* La clave es el coropleta que YA ha llegado (`geoId`), no la
+                 combinación de filtros que se ha pedido. El <GeoJSON> de
+                 react-leaflet crea la capa de Leaflet una sola vez y no vuelve a
+                 mirar `data`: solo propaga `style`. Con la clave anterior —que
+                 llevaba el año— cambiar de año remontaba la capa en el acto, con
+                 los datos del año ANTERIOR todavía en el estado, y la respuesta
+                 buena llegaba después a una capa que ya no la miraba: el mapa se
+                 quedaba pintando el año que no era. Se veía como un coropleta
+                 entero en beige al abrir, porque el primer año, 2026, no tiene
+                 padrón. `codSel` sale de la clave (es estilo, y el estilo sí se
+                 propaga); los pesos se quedan, porque cambian los tooltips, que se
+                 enlazan al crear la capa. */
+              key={`${geoId}-${modo === "indice" ? CLAVES_INDICE.map((k) => pesos[k].toFixed(2)).join(",") : ""}`}
               data={geo}
               style={estiloBase}
               onEachFeature={(f: Feature, layer: Layer) => {
@@ -288,11 +328,13 @@ export default function App() {
                   if (cod) setCodSel(cod);
                 });
                 layer.on("mouseover", () => {
-                  (layer as L.Path).setStyle({ weight: 2, color: "#334155" });
+                  // El trazo de hover era #334155, un azul pizarra del panel
+                  // anterior: sobre papel es el único frío que quedaba en el mapa.
+                  (layer as L.Path).setStyle({ weight: 2, color: "#221b18" });
                   (layer as L.Path).bringToFront();
                 });
                 layer.on("mouseout", () => {
-                  (layer as L.Path).setStyle(estiloBase(f));
+                  (layer as L.Path).setStyle(estiloRef.current(f));
                 });
               }}
             />
@@ -300,6 +342,7 @@ export default function App() {
           <ZoomControl position="bottomleft" />
           <ScaleControl position="bottomleft" imperial={false} />
           <FitBounds geo={geo} />
+          <AjustaAlContenedor />
           <Leyenda
             titulo={esc.titulo}
             buckets={esc.buckets}
@@ -323,28 +366,6 @@ export default function App() {
             Sin datos de «{esc.etiqueta}» para esta provincia{esc.anios && anioSel ? ` en ${anioSel}` : ""}.
           </div>
         )}
-        <AnimatePresence>
-        {recomendadorAbierto && (
-          <Recomendador
-            key="recomendador"
-            pesos={pesos}
-            onSelect={(c) => setCodSel(c)}
-            onClose={() => setRecomendadorAbierto(false)}
-          />
-        )}
-        {compararAbierto && (
-          <Comparar key="comparar" codA={codSel} codB={null} onClose={() => setCompararAbierto(false)} />
-        )}
-        {codSel && (
-          <Ficha
-            key="ficha"
-            ficha={ficha}
-            noticias={noticias}
-            onClose={() => setCodSel(null)}
-            onSelect={(c) => setCodSel(c)}
-          />
-        )}
-        </AnimatePresence>
         </div>
         {vista === "mapa" && esc.anios && anios.length > 0 && (
           <LineaTiempo
@@ -359,6 +380,35 @@ export default function App() {
             onReproducir={alternarReproduccion}
           />
         )}
+        </div>
+
+        <AnimatePresence>
+        {codSel && (
+          <Ficha
+            key="ficha"
+            ficha={ficha}
+            noticias={noticias}
+            onClose={() => setCodSel(null)}
+            onSelect={(c) => setCodSel(c)}
+          />
+        )}
+        </AnimatePresence>
+
+        {/* El recomendador y el comparador siguen siendo capas encima, y cuelgan de
+            la fila entera: el fondo del comparador tiene que cubrir también la ficha. */}
+        <AnimatePresence>
+        {recomendadorAbierto && (
+          <Recomendador
+            key="recomendador"
+            pesos={pesos}
+            onSelect={(c) => setCodSel(c)}
+            onClose={() => setRecomendadorAbierto(false)}
+          />
+        )}
+        {compararAbierto && (
+          <Comparar key="comparar" codA={codSel} codB={null} onClose={() => setCompararAbierto(false)} />
+        )}
+        </AnimatePresence>
         </div>
       </div>
     </div>

@@ -202,12 +202,19 @@ serif; todo lo demás es Archivo.
 
 ## Retícula y espacio
 
-Sidebar fija de 280 px, ficha de 440 px, mapa fluido entre las dos. Ritmo de 4 px:
-todo padding y margen es múltiplo de 4.
+Sidebar fija de 280 px, ficha de 440 px, mapa fluido entre las dos. Bajo el mapa,
+y solo del ancho del mapa, la línea de tiempo: 64 px. Ritmo de 4 px: todo padding y
+margen es múltiplo de 4.
+
+La ficha es una **columna**, no una capa encima. Es la diferencia entre poder leer
+la ficha de un municipio y poder verlo: pegada a la derecha y en `absolute`,
+aparecía justo sobre el que se acababa de pulsar.
 
 - **Escritorio (1440px+):** tres columnas de widgets en el resumen.
 - **Tableta (768-1024px):** la sidebar colapsa; dos columnas.
 - **Móvil (<768px):** una columna, márgenes de 16 px.
+- **Por debajo de 900 px** no hay sitio para 280 + 440 y mapa: ahí, y solo ahí, la
+  ficha vuelve a ser una capa encima del mapa.
 
 ## Relieve
 
@@ -218,8 +225,9 @@ de superficie** (`ink` → `ink-1` → `ink-2`) más un filete de 1 px en `line`
 - **Nivel 1 (paneles, tarjetas):** `ink-1` con filete `line`.
 - **Nivel 2 (campos hundidos, inputs):** `ink-2`.
 - **Hover:** `ink-3`.
-- **Flotante de verdad** (ficha, modales): ahí sí sombra, para separar lo que se
-  superpone de lo que está encajado.
+- **Flotante de verdad** (modales, recomendador, y la ficha por debajo de 900 px):
+  ahí sí sombra, para separar lo que se superpone de lo que está encajado. La ficha
+  en columna no la lleva: está encajada, y le basta el filete.
 
 Los controles del mapa son la excepción: flotan sobre papel, así que llevan papel
 translúcido con desenfoque, no tinta. Abrir un agujero oscuro en mitad del mapa
@@ -251,6 +259,15 @@ rompería la única superficie que tiene que leerse como documento.
 - Fondo `ink-2`, rótulo en `label-caps`, valor en `mono-data`.
 - El delta lleva `esmeralda-claro` o `rojo-dato` (ver la regla del rojo), nunca el
   carmín de marca.
+
+### Línea de tiempo
+- Vive pegada al borde inferior del mapa, del ancho del mapa. El tiempo es el
+  segundo eje del producto: en un `<select>` de la sidebar no se veía ni cuántos
+  años hay ni cuáles tienen dato.
+- Año activo en **oro** (es estado), y el botón de reproducir también, mientras dura.
+- Un año que se ha visitado y no tenía una sola fila se **atenúa** y lo dice con
+  palabras («sin publicar todavía»), pero sigue pulsable: el mapa es la única fuente
+  de cobertura que hay.
 
 ### Leyenda
 - Vive sobre el mapa, así que es **papel sobre papel**: fondo `#fffdfa`, filete
