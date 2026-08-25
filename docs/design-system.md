@@ -151,7 +151,7 @@ el lector no podía transferir nada de una a la siguiente.
 
 | Rampa | Trabajo | Capas |
 |---|---|---|
-| **Tierra** | magnitud, oscuro = más | población, envejecimiento, aire, alquiler, paro, aislamiento, días de sol |
+| **Tierra** | magnitud, oscuro = más | población, envejecimiento, aire, alquiler, paro, aislamiento, días de sol, cuánta duda |
 | **Esmeralda** | magnitud donde más es mejor | renta, índice, servicios, fibra, extranjeros |
 | **Divergente** (azul ↔ carmín) | cambio con signo | predicción, futuro, cohorte, contra pronóstico, clima, frío, LISA, motor demográfico, inflexión |
 | **Semáforo** | estado | riesgo de despoblación |
@@ -184,6 +184,17 @@ diseño, no detalles de implementación:
    frecuentes ocupan las primeras ranuras. Lo mismo vale para el semáforo de
    riesgo: verde/rojo queda en ΔE 6,3, dentro de la banda que sólo es legal con
    icono y etiqueta.
+
+### El rayado: lo que el modelo no sabe
+
+En la capa de predicción, el color dice cuánto cambia el modelo que va a cambiar un
+municipio. No puede decir además si el modelo se fía de ese número, y en Navarra no
+se fía en 207 de 272: su banda cruza el cero. Eso va en una **trama diagonal encima
+del color** —rayas del propio papel, que sobre el coropleta se leen como un hueco—
+para que las dos cosas se vean a la vez: qué predice y que no distingue el signo.
+
+Como cualquier codificación que no es color, la leyenda la nombra, y con su
+recuento: una trama sin número es una advertencia sin tamaño.
 
 ## Tipografía
 
