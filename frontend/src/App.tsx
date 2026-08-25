@@ -6,6 +6,7 @@ import { GeoJSON, MapContainer, ScaleControl, TileLayer, useMap, ZoomControl } f
 
 import Ficha from "./components/Ficha";
 import LimiteError from "./components/LimiteError";
+import PatronesDuda from "./components/PatronesDuda";
 import Leyenda from "./components/Leyenda";
 import LineaTiempo from "./components/LineaTiempo";
 import Comparar from "./components/Comparar";
@@ -13,7 +14,8 @@ import Dashboard from "./components/Dashboard";
 import Recomendador from "./components/Recomendador";
 import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
-import { color, combinaCustom, DEMOGRAFIA_COLORES, DEMOGRAFIA_LEYENDA, ESCALAS, INFLEXION_COLORES, INFLEXION_LEYENDA, LISA_COLORES, LISA_LEYENDA, PALETA_CAT, PESOS_DEFECTO, SIN_DATO, tooltip } from "./escalas";
+import { color, combinaCustom, DEMOGRAFIA_COLORES, DEMOGRAFIA_LEYENDA, ESCALAS, indiceDeBucket, INFLEXION_COLORES, INFLEXION_LEYENDA, LISA_COLORES, LISA_LEYENDA, PALETA_CAT, PESOS_DEFECTO, SIN_DATO, tooltip } from "./escalas";
+import { anchuraBanda, cuentaSinSigno, sinSigno } from "./incertidumbre";
 import { anioAnterior, claveCobertura, COBERTURA_VACIA, coberturaDe, municipiosConDato, registraCobertura, siguienteAnio } from "./tiempo";
 import { CLAVES_INDICE, type FichaData, type Modo, type NoticiasData, type Pesos, type Prov } from "./types";
 
@@ -30,29 +32,61 @@ const CROSSFADE = {
   transition: { duration: 0.15 },
 } as const;
 
-/** Leaflet solo recalcula su tamaño cuando cambia el de la VENTANA, y desde que la
- *  ficha es una columna el mapa encoge sin que la ventana se mueva: al abrirla, al
- *  cerrarla y al plegar la sidebar. Sin esto el lienzo se queda con el ancho viejo
- *  —mitad del mapa en gris y los clics desplazados respecto a lo que se ve—, así que
- *  el contenedor se observa y se le avisa. */
-function AjustaAlContenedor() {
+/** Sin animación a propósito. Encuadrar no es un gesto del usuario: es la respuesta a
+ *  «han llegado datos nuevos», y con `animate: true` (el defecto de Leaflet) el
+ *  encuadre depende de que termine una animación de zoom. Cuando no termina —pasa en
+ *  navegadores sin compositor, y se vio en las capturas de este panel: el mapa se
+ *  quedaba en su centro por defecto, con Navarra fuera de plano y cortada— no hay
+ *  segunda oportunidad. Un salto instantáneo siempre acaba donde debe. */
+const ENCUADRE: L.FitBoundsOptions = { padding: [20, 20], animate: false };
+
+/** Encuadre y tamaño del mapa. Van juntos porque son el mismo problema: Leaflet solo
+ *  se entera de que su caja ha cambiado cuando cambia la de la VENTANA.
+ *
+ *  Dos cosas que hacía mal el `FitBounds` anterior, y ninguna es teórica — las dos se
+ *  vieron en capturas del panel en marcha:
+ *
+ *  · **Encuadraba contra una caja de 0 px.** React monta el mapa y dispara el efecto
+ *    antes de que el navegador haya repartido el espacio; si los datos llegan en ese
+ *    hueco, `fitBounds` calcula el zoom contra nada y la provincia acaba fuera de la
+ *    pantalla, con el mapa en su centro por defecto. Como sólo se encuadraba al
+ *    cambiar los datos, no había segunda oportunidad: la capa de predicción —que
+ *    carga de una sola vez— se quedaba así. Ahora el encuadre queda PENDIENTE y se
+ *    hace en cuanto hay tamaño.
+ *
+ *  · **No se enteraba de que el mapa encoge sin que la ventana se mueva**, que es lo
+ *    que pasa desde que la ficha es una columna: al abrirla, al cerrarla y al plegar
+ *    la sidebar. Sin `invalidateSize` el lienzo se queda con el ancho viejo y los
+ *    clics dejan de caer donde se ve.
+ *
+ *  Lo que NO hace: reencuadrar en cada cambio de tamaño. Si has hecho zoom en un
+ *  valle y abres la ficha, volver a la provincia entera te quitaría lo que estabas
+ *  mirando. */
+function Encuadre({ geo }: { geo: FeatureCollection | null }) {
   const map = useMap();
+  const pendiente = useRef<L.LatLngBounds | null>(null);
+
   useEffect(() => {
-    const ro = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+    if (!geo?.features.length) return;
+    const b = L.geoJSON(geo).getBounds();
+    if (!b.isValid()) return;
+    if (map.getSize().x > 0) map.fitBounds(b, ENCUADRE);
+    else pendiente.current = b;
+  }, [geo, map]);
+
+  useEffect(() => {
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+      const b = pendiente.current;
+      if (b && map.getSize().x > 0) {
+        pendiente.current = null;
+        map.fitBounds(b, ENCUADRE);
+      }
+    });
     ro.observe(map.getContainer());
     return () => ro.disconnect();
   }, [map]);
-  return null;
-}
 
-function FitBounds({ geo }: { geo: FeatureCollection | null }) {
-  const map = useMap();
-  useEffect(() => {
-    if (geo && geo.features.length) {
-      const b = L.geoJSON(geo).getBounds();
-      if (b.isValid()) map.fitBounds(b, { padding: [20, 20] });
-    }
-  }, [geo, map]);
   return null;
 }
 
@@ -208,6 +242,10 @@ export default function App() {
 
   const pesosDirty = CLAVES_INDICE.some((k) => Math.abs(pesos[k] - PESOS_DEFECTO[k]) > 0.001);
 
+  // Municipios cuya banda cruza el cero, para que la leyenda del rayado lleve su
+  // número. En Navarra son 207 de 272: el rayado no es un caso raro, es la mayoría.
+  const sinSignoN = modo === "prediccion" && geo ? cuentaSinSigno(geo.features) : 0;
+
   // `mouseout` se registra UNA vez, al crear la capa, y restaura el estilo con la
   // `estiloBase` que capturó entonces. Sin esta ref, pasar el ratón por encima del
   // municipio seleccionado y salir le borraba el anillo de oro: se repintaba con la
@@ -227,6 +265,17 @@ export default function App() {
       fillColor = c != null ? PALETA_CAT[c % PALETA_CAT.length] : SIN_DATO;
     } else if (modo === "indice") {
       fillColor = color(esc.buckets, combinaCustom(f?.properties ?? null, pesos));
+    } else if (modo === "incertidumbre") {
+      // La anchura de la banda no viene como campo: se calcula de los dos extremos
+      // que /prediccion.geojson ya trae. Mismo patrón que `indice` con sus pesos.
+      fillColor = color(esc.buckets, anchuraBanda(f?.properties ?? null));
+    } else if (modo === "prediccion") {
+      const props = f?.properties ?? null;
+      const cambio = (props?.cambio_pct as number | null) ?? null;
+      const clase = indiceDeBucket(esc.buckets, cambio);
+      // El municipio conserva el color de lo que predice el modelo y encima lleva el
+      // rayado si el modelo no distingue el signo: las dos cosas son ciertas a la vez.
+      fillColor = clase != null && sinSigno(props) ? `url(#duda-${clase})` : color(esc.buckets, cambio);
     } else {
       fillColor = color(esc.buckets, (f?.properties?.[esc.campo] as number | null) ?? null);
     }
@@ -254,6 +303,7 @@ export default function App() {
 
   return (
     <div style={{ height: "100vh", display: "flex" }}>
+      <PatronesDuda />
       {sidebarAbierta && (
         <Sidebar
           provincias={provincias}
@@ -297,6 +347,7 @@ export default function App() {
               prov={prov}
               ambitoNombre={provincias.find((p) => p.cod === prov)?.nombre ?? "España"}
               onSelect={(c) => { setVista("mapa"); setCodSel(c); }}
+              onCapa={(m) => { setVista("mapa"); setModo(m); }}
             />
           </LimiteError>
           </m.div>
@@ -345,14 +396,18 @@ export default function App() {
           )}
           <ZoomControl position="bottomleft" />
           <ScaleControl position="bottomleft" imperial={false} />
-          <FitBounds geo={geo} />
-          <AjustaAlContenedor />
+          <Encuadre geo={geo} />
           <Leyenda
             titulo={esc.titulo}
             buckets={esc.buckets}
             sufijo={esc.sufijo}
             categorias={categorias}
             lectura={esc.lectura}
+            patron={
+              sinSignoN > 0
+                ? `rayado: sin signo (${sinSignoN} de ${geo?.features.length ?? 0})`
+                : null
+            }
             nota={modo === "indice" && pesosDirty ? "pesos ajustados" : null}
           />
         </MapContainer>

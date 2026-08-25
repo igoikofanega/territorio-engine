@@ -1,7 +1,8 @@
-import { ArrowUpRight, GitFork, Siren, Sparkles, TrendingDown, Trophy } from "lucide-react";
+import { ArrowUpRight, CircleHelp, GitFork, Siren, Sparkles, TrendingDown, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { COLOR_CRECE, COLOR_DECAE, RIESGO_COLORES } from "../escalas";
+import type { Modo } from "../types";
 import { resumenAgregado, type VeredictosAgregados } from "../veredicto";
 
 const API = "/api";
@@ -101,7 +102,7 @@ function Ranking({
  * palabras. Con el caso real de Navarra (76% incierto, 0% "se vacía" con certeza), una
  * barra casi entera gris cuenta la historia más rápido que cualquier número suelto.
  */
-function VeredictoAgregado({ v, ambito }: { v: VeredictosAgregados; ambito: string }) {
+function VeredictoAgregado({ v, ambito, onVerDuda }: { v: VeredictosAgregados; ambito: string; onVerDuda: () => void }) {
   const total = v.crece + v.se_vacia + v.incierto + v.sin_datos || 1;
   return (
     <div className="panel" style={{ padding: 16, marginBottom: 18 }}>
@@ -122,6 +123,18 @@ function VeredictoAgregado({ v, ambito }: { v: VeredictosAgregados; ambito: stri
           <div style={{ width: `${(v.sin_datos / total) * 100}%`, background: "var(--panel-alt)" }} title={`${v.sin_datos} sin datos`} />
         )}
       </div>
+      {/* El 76% incierto es el número más importante del panel y hasta ahora moría
+          aquí, en una barra. Esto lo lleva al mapa que lo dibuja municipio a
+          municipio: de «cuántos» a «cuáles». */}
+      {v.incierto > 0 && (
+        <button
+          onClick={onVerDuda}
+          style={{ marginTop: 10, display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--panel-alt)", color: "var(--text)", font: "inherit", fontSize: 12, cursor: "pointer" }}
+        >
+          <CircleHelp size={13} strokeWidth={1.75} />
+          Ver en el mapa dónde duda el modelo
+        </button>
+      )}
       <div style={{ display: "flex", gap: 14, fontSize: 11, color: "var(--text-2)", marginTop: 8 }}>
         <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: COLOR_CRECE, marginRight: 4 }} />crece</span>
         <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: "var(--border)", marginRight: 4 }} />incierto</span>
@@ -134,7 +147,7 @@ function VeredictoAgregado({ v, ambito }: { v: VeredictosAgregados; ambito: stri
   );
 }
 
-export default function Dashboard({ prov, ambitoNombre, onSelect }: { prov: string; ambitoNombre: string; onSelect: (cod: string) => void }) {
+export default function Dashboard({ prov, ambitoNombre, onSelect, onCapa }: { prov: string; ambitoNombre: string; onSelect: (cod: string) => void; onCapa: (m: Modo) => void }) {
   const [d, setD] = useState<Resumen | null>(null);
 
   useEffect(() => {
@@ -163,7 +176,9 @@ export default function Dashboard({ prov, ambitoNombre, onSelect }: { prov: stri
         </div>
       )}
 
-      {d.veredictos && <VeredictoAgregado v={d.veredictos} ambito={d.ambito} />}
+      {d.veredictos && (
+        <VeredictoAgregado v={d.veredictos} ambito={d.ambito} onVerDuda={() => onCapa("incertidumbre")} />
+      )}
 
       {/* KPIs */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 18 }}>

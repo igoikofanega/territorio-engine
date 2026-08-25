@@ -21,6 +21,7 @@ export type Modo =
   | "lisa_renta"
   | "riesgo"
   | "prediccion"
+  | "incertidumbre"
   | "futuro"
   | "futuro_cohorte";
 

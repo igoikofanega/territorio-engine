@@ -3,6 +3,7 @@ import {
   Baby,
   Briefcase,
   CloudSun,
+  CircleHelp,
   Compass,
   Flame,
   Home,
@@ -25,6 +26,7 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { ANCHO_CONFIANZA, anchuraBanda, sinSigno } from "./incertidumbre";
 import { CLAVES_INDICE, type ClaveIndice, type Modo, type Pesos } from "./types";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -139,6 +141,16 @@ function buckets(umbrales: number[], rampa: string[]): [number, string][] {
 
 const FUT_BUCKETS: [number, string][] = buckets([20, 5, -5, -15, -1000], DIVERGENTE);
 
+/* Cuánta duda tiene el modelo, en puntos de anchura de la banda. Tierra porque es
+   una magnitud y oscuro = más, como el resto de las secuenciales; y los cortes NO
+   son redondos por gusto: son los de `ANCHO_CONFIANZA`, los mismos con los que la
+   ficha dice "confianza alta/media/baja". Un mapa que cortara por otros números
+   contradiría a la ficha del municipio que acabas de pulsar. */
+const ANCHURA_BUCKETS: [number, string][] = buckets(
+  [ANCHO_CONFIANZA.media, ANCHO_CONFIANZA.alta, 0],
+  TIERRA,
+);
+
 export const ESCALAS: Record<
   Modo,
   {
@@ -235,7 +247,12 @@ export const ESCALAS: Record<
   prediccion: {
     endpoint: "prediccion.geojson", etiqueta: "Predicción ML", icono: Sparkles, titulo: "Cambio a 2028", campo: "cambio_pct", sufijo: "%",
     buckets: FUT_BUCKETS,
-    lectura: "Azul = gana población · Rojo = pierde población",
+    lectura: "Azul = gana población · Rojo = pierde · Rayado = el modelo no distingue el signo",
+  },
+  incertidumbre: {
+    endpoint: "prediccion.geojson", etiqueta: "Cuánta duda", icono: CircleHelp, titulo: "Anchura de la banda", campo: "anchura", sufijo: " pp",
+    buckets: ANCHURA_BUCKETS,
+    lectura: "Oscuro = el modelo duda más. Los cortes son los de la confianza de la ficha.",
   },
   futuro: {
     endpoint: "futuro.geojson", etiqueta: "Futuro (tendencia)", icono: TrendingUp, titulo: "Cambio a 2035", campo: "cambio_pct", sufijo: "%",
@@ -336,7 +353,7 @@ export const GRUPOS_MODOS: { titulo: string; modos: Modo[]; secundarios?: Modo[]
   },
   {
     titulo: "Qué se espera",
-    modos: ["indice", "prediccion", "riesgo"],
+    modos: ["indice", "prediccion", "incertidumbre", "riesgo"],
     secundarios: [
       "futuro", "futuro_cohorte", "rendimiento", "inflexion", "demografia", "arquetipos",
       "lisa_crecimiento", "lisa_renta",
@@ -361,10 +378,18 @@ export function combinaCustom(p: GeoJsonProperties, w: Pesos): number | null {
   return den > 0 ? Math.round((num / den) * 10) / 10 : null;
 }
 
+/** En qué clase de la rampa cae un valor, o `null` si no hay dato. Existe aparte de
+ *  `color()` porque el rayado de la predicción necesita el ÍNDICE: hay un patrón SVG
+ *  por clase, y el patrón tiene que llevar el color de su clase debajo de las rayas. */
+export function indiceDeBucket(buckets: [number, string][], v: number | null): number | null {
+  if (v == null) return null;
+  for (let i = 0; i < buckets.length; i++) if (v >= buckets[i][0]) return i;
+  return buckets.length - 1;
+}
+
 export function color(buckets: [number, string][], v: number | null): string {
-  if (v == null) return SIN_DATO;
-  for (const [umbral, c] of buckets) if (v >= umbral) return c;
-  return buckets[buckets.length - 1][1];
+  const i = indiceDeBucket(buckets, v);
+  return i == null ? SIN_DATO : buckets[i][1];
 }
 
 export function tooltip(modo: Modo, p: GeoJsonProperties, pesos?: Pesos): string {
@@ -416,10 +441,22 @@ export function tooltip(modo: Modo, p: GeoJsonProperties, pesos?: Pesos): string
     return `${props.nombre}: ${tipo} · vegetativo ${veg >= 0 ? "+" : ""}${veg}, migratorio ${mig >= 0 ? "+" : ""}${mig}`;
   }
   if (modo === "prediccion") {
-    const c = props.cambio_pct;
+    const c = props.cambio_pct as number | null;
     const signo = c != null && c > 0 ? "+" : "";
-    const banda = props.cambio_inf != null ? ` [${props.cambio_inf}..${props.cambio_sup}]` : "";
+    const banda = props.cambio_inf != null ? ` (entre ${props.cambio_inf}% y ${props.cambio_sup}%)` : "";
+    // Cuando la banda cruza el cero, el titular NO puede ser el número central: leer
+    // "+2,2%" sobre un municipio del que el modelo no sabe ni el signo es exactamente
+    // lo que este trabajo viene a quitar del mapa.
+    if (sinSigno(props)) {
+      return `${props.nombre}: el modelo no distingue si crece o se vacía${banda} · ${props.drivers ?? ""}`;
+    }
     return `${props.nombre}: ${c != null ? signo + c + "%" : "—"}${banda} → ${props.pob_proyectada ?? "—"} hab (${props.anio_horizonte ?? ""}) · ${props.drivers ?? ""}`;
+  }
+  if (modo === "incertidumbre") {
+    const a = anchuraBanda(props);
+    if (a == null) return `${props.nombre}: sin predicción`;
+    const lectura = sinSigno(props) ? "sin signo determinado" : "el signo sí está claro";
+    return `${props.nombre}: banda de ${a} pp (de ${props.cambio_inf}% a ${props.cambio_sup}%) · ${lectura}`;
   }
   if (modo.startsWith("futuro")) {
     const c = props.cambio_pct;
