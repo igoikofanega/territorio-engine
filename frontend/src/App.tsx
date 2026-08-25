@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { GeoJSON, MapContainer, ScaleControl, TileLayer, useMap, ZoomControl } from "react-leaflet";
 
 import Ficha from "./components/Ficha";
+import LimiteError from "./components/LimiteError";
 import Leyenda from "./components/Leyenda";
 import LineaTiempo from "./components/LineaTiempo";
 import Comparar from "./components/Comparar";
@@ -291,14 +292,17 @@ export default function App() {
         <AnimatePresence mode="wait" initial={false}>
         {vista === "resumen" ? (
           <m.div key="resumen" style={{ position: "absolute", inset: 0 }} {...CROSSFADE}>
-          <Dashboard
-            prov={prov}
-            ambitoNombre={provincias.find((p) => p.cod === prov)?.nombre ?? "España"}
-            onSelect={(c) => { setVista("mapa"); setCodSel(c); }}
-          />
+          <LimiteError que="el resumen">
+            <Dashboard
+              prov={prov}
+              ambitoNombre={provincias.find((p) => p.cod === prov)?.nombre ?? "España"}
+              onSelect={(c) => { setVista("mapa"); setCodSel(c); }}
+            />
+          </LimiteError>
           </m.div>
         ) : (
         <m.div key="mapa" style={{ position: "absolute", inset: 0 }} {...CROSSFADE}>
+        <LimiteError que="el mapa">
         <MapContainer center={[42.0, -4.5]} zoom={9} style={{ height: "100%" }} zoomControl={false}>
           <TileLayer
             url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
@@ -352,6 +356,7 @@ export default function App() {
             nota={modo === "indice" && pesosDirty ? "pesos ajustados" : null}
           />
         </MapContainer>
+        </LimiteError>
         </m.div>
         )}
         </AnimatePresence>
@@ -384,13 +389,14 @@ export default function App() {
 
         <AnimatePresence>
         {codSel && (
-          <Ficha
-            key="ficha"
-            ficha={ficha}
-            noticias={noticias}
-            onClose={() => setCodSel(null)}
-            onSelect={(c) => setCodSel(c)}
-          />
+          <LimiteError key="ficha" que="la ficha">
+            <Ficha
+              ficha={ficha}
+              noticias={noticias}
+              onClose={() => setCodSel(null)}
+              onSelect={(c) => setCodSel(c)}
+            />
+          </LimiteError>
         )}
         </AnimatePresence>
 

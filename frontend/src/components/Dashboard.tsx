@@ -7,6 +7,12 @@ import { resumenAgregado, type VeredictosAgregados } from "../veredicto";
 const API = "/api";
 
 type RankItem = { cod: string; nombre: string; valor: number };
+
+/** La forma de `/resumen`. Los campos opcionales NO lo son en la API de esta rama:
+ *  son los que se añadieron después, y este panel puede estar hablando con un
+ *  contenedor `api` más antiguo que él. Escribirlos como obligatorios le hacía
+ *  prometer a TypeScript algo que solo puede cumplir el servidor, y el precio era
+ *  una pantalla en negro cuando no llegaban. */
 type Resumen = {
   ambito: string;
   n_municipios: number;
@@ -15,17 +21,29 @@ type Resumen = {
   extranjeros_medio: number | null;
   riesgo: { verde: number; ambar: number; rojo: number };
   giros: { remonta: number; se_hunde: number };
-  veredictos: VeredictosAgregados;
+  veredictos?: VeredictosAgregados;
   distribucion_indice: { tramo: number; n: number }[];
   rankings: {
-    mejor_indice: RankItem[];
-    mayor_riesgo: RankItem[];
-    mas_crecen: RankItem[];
-    mas_caen: RankItem[];
-    mas_divergen: RankItem[];
-    remontan: RankItem[];
+    mejor_indice?: RankItem[];
+    mayor_riesgo?: RankItem[];
+    mas_crecen?: RankItem[];
+    mas_caen?: RankItem[];
+    mas_divergen?: RankItem[];
+    remontan?: RankItem[];
   };
 };
+
+/** Qué le falta a la respuesta de lo que este panel sabe pintar. Una API por detrás
+ *  no es un error del usuario: se pinta lo que sí hay y se dice, con nombres, lo que
+ *  no ha llegado — que es la diferencia entre «esto está roto» y «reconstruye el
+ *  contenedor `api`». */
+function camposQueFaltan(d: Resumen): string[] {
+  return [
+    d.veredictos == null ? "el veredicto agregado" : null,
+    d.rankings?.mas_caen == null ? "«mayor caída prevista»" : null,
+    d.rankings?.mas_divergen == null ? "«gemelos más divergentes»" : null,
+  ].filter((x): x is string => x != null);
+}
 
 function KpiGrande({ label, valor, sub }: { label: string; valor: string; sub?: string }) {
   return (
@@ -127,7 +145,8 @@ export default function Dashboard({ prov, ambitoNombre, onSelect }: { prov: stri
   if (!d) return <div style={{ padding: 40, color: "var(--text-2)" }}>Cargando resumen de {ambitoNombre}…</div>;
 
   const totalRiesgo = d.riesgo.verde + d.riesgo.ambar + d.riesgo.rojo || 1;
-  const maxTramo = Math.max(...d.distribucion_indice.map((t) => t.n), 1);
+  const maxTramo = Math.max(...(d.distribucion_indice ?? []).map((t) => t.n), 1);
+  const faltan = camposQueFaltan(d);
 
   return (
     <div style={{ height: "100%", overflowY: "auto", padding: 24, background: "var(--bg)" }}>
@@ -136,7 +155,15 @@ export default function Dashboard({ prov, ambitoNombre, onSelect }: { prov: stri
         Radiografía territorial · {d.n_municipios.toLocaleString("es")} municipios
       </div>
 
-      <VeredictoAgregado v={d.veredictos} ambito={d.ambito} />
+      {faltan.length > 0 && (
+        <div className="panel" style={{ padding: "12px 14px", marginBottom: 18, borderLeft: "3px solid var(--oro)", fontSize: 12, color: "var(--text-2)", lineHeight: 1.5 }}>
+          La API que responde no trae {faltan.join(", ")}. Es una versión anterior a
+          esta interfaz: reconstruye el servicio <span className="mono">api</span>
+          {" "}(<span className="mono">docker compose up -d --build api</span>) para verlo.
+        </div>
+      )}
+
+      {d.veredictos && <VeredictoAgregado v={d.veredictos} ambito={d.ambito} />}
 
       {/* KPIs */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 18 }}>
@@ -179,15 +206,15 @@ export default function Dashboard({ prov, ambitoNombre, onSelect }: { prov: stri
 
       {/* rankings */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
-        <Ranking titulo="Mejor para vivir" icono={Trophy} items={d.rankings.mejor_indice} fmt={(v) => `${v}`} onSelect={onSelect} />
-        <Ranking titulo="Mayor crecimiento previsto" icono={Sparkles} items={d.rankings.mas_crecen} fmt={(v) => `${v >= 0 ? "+" : ""}${v}%`} colorValor={COLOR_CRECE} onSelect={onSelect} />
-        <Ranking titulo="Mayor caída prevista" icono={TrendingDown} items={d.rankings.mas_caen} fmt={(v) => `${v}%`} colorValor={COLOR_DECAE} onSelect={onSelect} />
-        <Ranking titulo="Han remontado" icono={ArrowUpRight} items={d.rankings.remontan} fmt={(v) => `${v}`} onSelect={onSelect} />
-        <Ranking titulo="Mayor riesgo" icono={Siren} items={d.rankings.mayor_riesgo} fmt={(v) => `${v}%`} onSelect={onSelect} />
+        <Ranking titulo="Mejor para vivir" icono={Trophy} items={d.rankings?.mejor_indice ?? []} fmt={(v) => `${v}`} onSelect={onSelect} />
+        <Ranking titulo="Mayor crecimiento previsto" icono={Sparkles} items={d.rankings?.mas_crecen ?? []} fmt={(v) => `${v >= 0 ? "+" : ""}${v}%`} colorValor={COLOR_CRECE} onSelect={onSelect} />
+        <Ranking titulo="Mayor caída prevista" icono={TrendingDown} items={d.rankings?.mas_caen ?? []} fmt={(v) => `${v}%`} colorValor={COLOR_DECAE} onSelect={onSelect} />
+        <Ranking titulo="Han remontado" icono={ArrowUpRight} items={d.rankings?.remontan ?? []} fmt={(v) => `${v}`} onSelect={onSelect} />
+        <Ranking titulo="Mayor riesgo" icono={Siren} items={d.rankings?.mayor_riesgo ?? []} fmt={(v) => `${v}%`} onSelect={onSelect} />
         <Ranking
           titulo="Gemelos más divergentes"
           icono={GitFork}
-          items={d.rankings.mas_divergen}
+          items={d.rankings?.mas_divergen ?? []}
           fmt={(v) => `${v.toFixed(1)} pp`}
           onSelect={onSelect}
         />
