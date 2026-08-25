@@ -8,12 +8,14 @@ import { GeoJSON, MapContainer, ScaleControl, TileLayer, useMap, ZoomControl } f
 
 import Ficha from "./components/Ficha";
 import Leyenda from "./components/Leyenda";
+import LineaTiempo from "./components/LineaTiempo";
 import Comparar from "./components/Comparar";
 import Dashboard from "./components/Dashboard";
 import Recomendador from "./components/Recomendador";
 import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
-import { color, combinaCustom, DEMOGRAFIA_COLORES, DEMOGRAFIA_LEYENDA, ESCALAS, INFLEXION_COLORES, INFLEXION_LEYENDA, LISA_COLORES, LISA_LEYENDA, PALETA_CAT, PESOS_DEFECTO, tooltip } from "./escalas";
+import { color, combinaCustom, DEMOGRAFIA_COLORES, DEMOGRAFIA_LEYENDA, ESCALAS, INFLEXION_COLORES, INFLEXION_LEYENDA, LISA_COLORES, LISA_LEYENDA, PALETA_CAT, PESOS_DEFECTO, SIN_DATO, tooltip } from "./escalas";
+import { anioAnterior, claveCobertura, COBERTURA_VACIA, coberturaDe, municipiosConDato, registraCobertura, siguienteAnio } from "./tiempo";
 import { CLAVES_INDICE, type FichaData, type Modo, type NoticiasData, type Pesos, type Prov } from "./types";
 
 const API = "/api"; // proxy de Vite → contenedor api (ver vite.config.ts)
@@ -57,7 +59,13 @@ export default function App() {
   const [recomendadorAbierto, setRecomendadorAbierto] = useState(false);
   const [compararAbierto, setCompararAbierto] = useState(false);
   const [vista, setVista] = useState<"mapa" | "resumen">("mapa");
+  const [reproduciendo, setReproduciendo] = useState(false);
+  const [cobertura, setCobertura] = useState(COBERTURA_VACIA);
+  // El año lo puso la aplicación (el más reciente de la lista) y no el usuario: solo
+  // mientras eso sea cierto puede la aplicación cambiarlo por su cuenta.
+  const [anioAuto, setAnioAuto] = useState(true);
   const esc = ESCALAS[modo];
+  const claveTiempo = claveCobertura(modo, prov);
 
   useEffect(() => {
     if (!codSel) { setFicha(null); return; }
@@ -99,6 +107,7 @@ export default function App() {
     fetch(`${API}/${esc.anios}`).then((r) => r.json()).then((ys: number[]) => {
       setAnios(ys);
       setAnioSel(ys[0] ?? null);
+      setAnioAuto(true);
     }).catch(() => {});
   }, [modo, esc.anios]);
 
@@ -111,10 +120,58 @@ export default function App() {
     const q = esc.anios ? `${sep}prov=${prov}&anio=${anioSel}` : `${sep}prov=${prov}`;
     fetch(`${API}/${esc.endpoint}${q}`)
       .then((r) => r.json())
-      .then(setGeo)
+      .then((g: FeatureCollection) => {
+        setGeo(g);
+        // La cobertura por año no la sirve nadie: se aprende de lo que acaba de
+        // llegar. La clave viaja con ella, así que una respuesta que llega tarde
+        // —cuando ya se cambió de capa o de provincia— no contamina a la nueva.
+        if (esc.anios && anioSel != null) {
+          setCobertura((c) => registraCobertura(c, claveTiempo, anioSel, municipiosConDato(g, esc.campo)));
+        }
+      })
       .catch(() => setError(`No se pudo cargar /${esc.endpoint}`))
       .finally(() => setCargando(false));
-  }, [prov, modo, anioSel, esc.endpoint, esc.anios]);
+  }, [prov, modo, anioSel, claveTiempo, esc.endpoint, esc.anios, esc.campo]);
+
+  // Retroceso de apertura. `/poblacion/anios` devuelve 2026 porque
+  // `fact_municipio_anual` ya tiene sus 7.030 filas de paro de este año, pero cero
+  // de padrón: el panel abría en un mapa entero en beige. La línea de tiempo lo dice
+  // con palabras, y esto además retrocede al último año que sí tiene qué enseñar.
+  // Solo mientras el año sea el automático: si lo eligió el usuario, se respeta
+  // aunque esté vacío — el mapa es la única forma de comprobarlo.
+  useEffect(() => {
+    if (!anioAuto || cargando) return;
+    if (coberturaDe(cobertura, claveTiempo, anioSel) !== 0) return;
+    const previo = anioAnterior(anios, anioSel);
+    if (previo != null) setAnioSel(previo);
+  }, [anioAuto, cargando, cobertura, claveTiempo, anioSel, anios]);
+
+  // Recorrido de la serie. El avance espera a que el año anterior esté pintado
+  // (`cargando` está en las dependencias) en vez de disparar a intervalo fijo: si
+  // la provincia es grande, un `setInterval` de 600 ms encadena peticiones que
+  // llegan desordenadas y el mapa parpadea entre años.
+  useEffect(() => {
+    if (!reproduciendo || cargando) return;
+    const t = setTimeout(() => {
+      const sig = siguienteAnio(anios, anioSel);
+      if (sig == null) setReproduciendo(false);
+      else setAnioSel(sig);
+    }, 620);
+    return () => clearTimeout(t);
+  }, [reproduciendo, cargando, anios, anioSel]);
+
+  // Cambiar de capa, de provincia o irse al resumen para la reproducción: seguir
+  // corriendo en una serie que ya no se está mirando es la clase de animación que
+  // gasta batería sin contar nada.
+  useEffect(() => setReproduciendo(false), [modo, prov, vista]);
+
+  const alternarReproduccion = () => {
+    setAnioAuto(false);
+    if (reproduciendo) { setReproduciendo(false); return; }
+    // Desde el último año no queda nada que recorrer: se vuelve al principio.
+    if (siguienteAnio(anios, anioSel) == null) setAnioSel(siguienteAnio(anios, null));
+    setReproduciendo(true);
+  };
 
   const categorias = modo.startsWith("lisa_")
     ? LISA_LEYENDA
@@ -135,16 +192,16 @@ export default function App() {
   const pesosDirty = CLAVES_INDICE.some((k) => Math.abs(pesos[k] - PESOS_DEFECTO[k]) > 0.001);
 
   const estiloBase = (f?: Feature): PathOptions => {
-    let fillColor = "#e2e8f0";
+    let fillColor = SIN_DATO;
     if (modo.startsWith("lisa_")) {
-      fillColor = LISA_COLORES[(f?.properties?.categoria as string) ?? ""] ?? "#e2e8f0";
+      fillColor = LISA_COLORES[(f?.properties?.categoria as string) ?? ""] ?? SIN_DATO;
     } else if (modo === "inflexion") {
-      fillColor = INFLEXION_COLORES[(f?.properties?.tipo as string) ?? ""] ?? "#e8e8e8";
+      fillColor = INFLEXION_COLORES[(f?.properties?.tipo as string) ?? ""] ?? SIN_DATO;
     } else if (modo === "demografia") {
-      fillColor = DEMOGRAFIA_COLORES[(f?.properties?.tipo as string) ?? ""] ?? "#e8e8e8";
+      fillColor = DEMOGRAFIA_COLORES[(f?.properties?.tipo as string) ?? ""] ?? SIN_DATO;
     } else if (esc.categorico) {
       const c = f?.properties?.cluster as number | null;
-      fillColor = c != null ? PALETA_CAT[c % PALETA_CAT.length] : "#e2e8f0";
+      fillColor = c != null ? PALETA_CAT[c % PALETA_CAT.length] : SIN_DATO;
     } else if (modo === "indice") {
       fillColor = color(esc.buckets, combinaCustom(f?.properties ?? null, pesos));
     } else {
@@ -180,16 +237,12 @@ export default function App() {
           onProv={setProv}
           modo={modo}
           onModo={setModo}
-          anios={anios}
-          anioSel={anioSel}
-          onAnio={setAnioSel}
           pesos={pesos}
           onPesos={setPesos}
           onSelectMunicipio={setCodSel}
           onColapsar={() => setSidebarAbierta(false)}
           onRecomendador={() => setRecomendadorAbierto((v) => !v)}
           onComparar={() => setCompararAbierto(true)}
-          vista={vista}
           nMunicipios={geo?.features.length ?? null}
           error={error}
         />
@@ -203,6 +256,9 @@ export default function App() {
           onAbrirSidebar={() => setSidebarAbierta(true)}
           onExport={exportar}
         />
+        {/* Columna del mapa: el lienzo y, pegada a su borde inferior, la línea de
+            tiempo. El año gobierna el mapa, así que vive con él y no en la sidebar. */}
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
         <div style={{ flex: 1, position: "relative", minHeight: 0 }}>
         <AnimatePresence mode="wait" initial={false}>
         {vista === "resumen" ? (
@@ -289,6 +345,20 @@ export default function App() {
           />
         )}
         </AnimatePresence>
+        </div>
+        {vista === "mapa" && esc.anios && anios.length > 0 && (
+          <LineaTiempo
+            anios={anios}
+            anioSel={anioSel}
+            onAnio={(a) => { setReproduciendo(false); setAnioAuto(false); setAnioSel(a); }}
+            cobertura={cobertura}
+            clave={claveTiempo}
+            etiqueta={esc.etiqueta}
+            total={geo?.features.length ?? null}
+            reproduciendo={reproduciendo}
+            onReproducir={alternarReproduccion}
+          />
+        )}
         </div>
       </div>
     </div>

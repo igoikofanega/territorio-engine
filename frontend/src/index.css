@@ -534,6 +534,145 @@ body {
   margin-top: 0;
 }
 
+/* ---------- línea de tiempo (LineaTiempo.tsx) ----------
+   El año era un <select> de 92 px en la cabecera de la sidebar. Ahora es una
+   línea pegada al borde inferior del mapa, del ancho del mapa: el eje temporal
+   se ve entero y a un palmo de lo que gobierna. Es armazón, así que es tinta —
+   el papel se acaba justo encima. */
+
+.linea-tiempo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 64px;
+  padding: 0 18px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.tiempo-play {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-alt);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.tiempo-play:hover:not(:disabled) {
+  background: var(--track);
+}
+/* Reproduciendo es un ESTADO mientras dura, no una acción que se dispara y acaba:
+   por eso oro y no carmín. */
+.tiempo-play.activo {
+  background: var(--oro);
+  border-color: var(--oro);
+  color: var(--ink);
+}
+.tiempo-play:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tiempo-anios {
+  display: flex;
+  align-items: flex-end;
+  height: 30px;
+}
+
+.tiempo-anio {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+  cursor: pointer;
+}
+.tiempo-anio .mono {
+  font-size: 9.5px;
+}
+.tiempo-anio:hover {
+  background: var(--panel-alt);
+  color: var(--text-2);
+}
+.tiempo-anio.activo {
+  color: var(--text);
+}
+/* Año ya visitado y sin una sola fila: se atenúa, pero sigue pulsable. El mapa es
+   la única fuente de cobertura que hay, así que cerrar la visita sería cerrar la
+   comprobación. */
+.tiempo-anio.vacio {
+  opacity: 0.42;
+}
+
+.tiempo-punto {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--text-3);
+  transition: all 0.2s ease;
+}
+.tiempo-anio.activo .tiempo-punto {
+  width: 7px;
+  height: 7px;
+  background: var(--oro);
+}
+.tiempo-anio.vacio .tiempo-punto {
+  background: var(--ink-3);
+}
+
+/* Con once años los puntos solos no dicen a qué altura de la serie estás. */
+.tiempo-barra {
+  position: relative;
+  height: 2px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.tiempo-progreso {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 2px;
+  background: var(--oro);
+  transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tiempo-progreso,
+  .tiempo-punto {
+    transition: none;
+  }
+}
+
+.tiempo-lectura {
+  flex-shrink: 0;
+  min-width: 152px;
+  text-align: right;
+  border-left: 1px solid var(--border);
+  padding-left: 16px;
+}
+.tiempo-nota {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  min-height: 16px;
+}
+
 /* ---------- el mapa: la isla de papel ----------
    El armazón es tinta, pero el mapa es papel. Es la única superficie clara de la
    aplicación, y es deliberado: las rampas de escalas.ts están validadas contra
