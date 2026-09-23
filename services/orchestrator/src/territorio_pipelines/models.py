@@ -1,5 +1,17 @@
 from geoalchemy2 import Geometry
-from sqlalchemy import Boolean, Column, Computed, Date, Float, Integer, SmallInteger, String
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Computed,
+    Date,
+    DateTime,
+    Float,
+    Integer,
+    SmallInteger,
+    String,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 
 from .db import Base
 
@@ -374,3 +386,18 @@ class ProyeccionCohorte(Base):
     pob_proyectada = Column(Integer)
     cambio_pct = Column(Float)
     trayectoria = Column(String)
+
+
+class FichaMunicipio(Base):
+    """Ficha completa ya ensamblada. Spec: docs/adr/0006-ficha-materializada.md.
+
+    Proyección de lectura, no un hecho: por eso no entra en `fact_municipio_anual`. La API
+    la sirve tal cual, sin transformar nada. Si algo de la ficha está mal, se arregla en el
+    pipeline y se vuelve a materializar.
+    """
+
+    __tablename__ = "ficha_municipio"
+
+    cod_municipio = Column(String(5), primary_key=True)
+    doc = Column(JSONB, nullable=False)
+    generado_en = Column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
