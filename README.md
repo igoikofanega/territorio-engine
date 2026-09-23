@@ -311,7 +311,7 @@ each other over the internal Docker network.
 The stack starts empty. **Order matters** — geometry first, then facts, then models:
 
 ```bash
-make migrate              # create the schema (28 Alembic revisions)
+make migrate              # create the schema (34 Alembic revisions)
 make ingest-municipios    # IGN geometry  → dim_municipio
 make ingest-padron        # INE Padrón    → population
 make ingest-piramide      # INE pyramid   → age cohorts
@@ -330,7 +330,19 @@ make entrenar-ml     # train + backtest + forecast (logs to MLflow)
 make riesgo          # calibrated depopulation risk
 make arquetipos      # K-means archetypes
 make proyectar       # cohort-component projection
+make ficha           # assemble the per-municipality document  ← required, see below
 ```
+
+**`make ficha` is not optional, and it goes last.** Since
+[ADR 0006](docs/adr/0006-ficha-materializada.md) the API does not build the municipality
+page on the fly: it reads a precomputed JSONB document from `ficha_municipio`, with no
+fallback. Skip this step and `/municipio/{cod}` returns **404 for all 8,217
+municipalities** — the main screen of the frontend stops working, and nothing at startup
+warns you, because the `ficha_completa` check only runs when you materialise `ficha`.
+
+The same ordering applies when deploying: migrate, load, `make ficha`, *then* point traffic
+at the API. And re-run `make ficha` after reloading any source table, or the page will keep
+serving the previous snapshot.
 
 `make help` lists every target. Two caveats worth knowing before you start: `ingest-clima`
 takes ~40 minutes because AEMET's API is rate-limited to one station every 3 seconds and

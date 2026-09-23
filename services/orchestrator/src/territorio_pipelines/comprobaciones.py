@@ -170,11 +170,22 @@ def ningun_anio_pierde_cobertura() -> AssetCheckResult:
 
 @asset_check(asset=ficha, blocking=True)
 def ficha_completa() -> AssetCheckResult:
-    """Todos los municipios tienen ficha materializada.
+    """Todos los municipios tienen ficha, y la ficha no se ha quedado atrás de la matriz.
 
     Desde el ADR 0006 la API no tiene ruta de respaldo: un municipio sin ficha es un 404 en
     la aplicación, no una consulta más lenta. Esta comprobación es lo que convierte ese 404
     en un fallo del pipeline, que es donde se puede ver.
+
+    La segunda mitad vigila lo contrario, que es más difícil de notar: una ficha que existe
+    pero está vieja. Si alguien recarga el padrón con un año nuevo y se olvida de
+    `make ficha`, las 8.217 fichas siguen ahí y la API sirve indefinidamente la serie del
+    año anterior, con el índice y la predicción ya recalculados en la base pero no en el
+    documento. Contar fichas no lo vería.
+
+    El detector es el último año: si la matriz tiene un año que ninguna ficha menciona, la
+    materialización se quedó atrás. No cubre toda forma de rancidez —una corrección sobre un
+    año ya presente no mueve el máximo— pero sí la que ocurre en la práctica, que es
+    recargar y olvidarse.
     """
     from .db import engine
 
@@ -187,11 +198,31 @@ def ficha_completa() -> AssetCheckResult:
         )
         """,
     )
+    anio_matriz = _uno(engine, "SELECT coalesce(max(anio), 0) FROM fact_municipio_anual")
+    anio_ficha = _uno(
+        engine,
+        """
+        SELECT coalesce(max((e->>'anio')::int), 0)
+        FROM ficha_municipio, jsonb_array_elements(doc->'serie') e
+        """,
+    )
+    rancia = anio_ficha < anio_matriz
+
+    if sin_ficha:
+        descripcion = f"{sin_ficha} municipios sin ficha materializada"
+    elif rancia:
+        descripcion = (
+            f"fichas rancias: la matriz llega a {anio_matriz} y la ficha se queda en "
+            f"{anio_ficha}. Falta un `make ficha`."
+        )
+    else:
+        descripcion = f"8.217 fichas al día (último año {anio_ficha})"
+
     return AssetCheckResult(
-        passed=sin_ficha == 0,
+        passed=sin_ficha == 0 and not rancia,
         severity=AssetCheckSeverity.ERROR,
-        description=f"{sin_ficha} municipios sin ficha materializada",
-        metadata={"sin_ficha": sin_ficha},
+        description=descripcion,
+        metadata={"sin_ficha": sin_ficha, "anio_matriz": anio_matriz, "anio_ficha": anio_ficha},
     )
 
 

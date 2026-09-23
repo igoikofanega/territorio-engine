@@ -156,13 +156,21 @@ que pase es exactamente lo que este ADR existe para impedir.
 - Módulo nuevo `ficha.py` en el orchestrator y asset `ficha` en el grupo `modelo`, con
   dependencia de los ~20 assets que alimentan las 17 tablas. En el DAG queda como el nodo
   terminal al que converge todo, que es lo que es.
-- Comprobación nueva `ficha_completa`: los 8.217 municipios tienen ficha y ninguna es
-  anterior a la última carga de la matriz.
+- Comprobación nueva `ficha_completa`: los 8.217 municipios tienen ficha, y el último año
+  de la matriz aparece en alguna ficha. Lo segundo es el detector de rancidez: si se recarga
+  el padrón con un año nuevo y se olvida `make ficha`, contar fichas no lo vería. No cubre
+  toda forma de rancidez —una corrección sobre un año ya presente no mueve el máximo— pero
+  sí la que ocurre en la práctica.
 - `main.py` pasa de 980 a ~590 líneas; la ruta se mueve a `routers/ficha.py`, junto a
   `routers/capas.py`.
 - **La API deja de depender de PostGIS.** El centroide se calcula una vez en el asset. Es
   requisito para que pueda ser una función sin estado en AWS.
-- El pipeline diario tarda un poco más: una pasada extra sobre las 17 tablas al final.
+- La materialización es una pasada extra sobre las 17 tablas, al final del grafo (~2 s
+  medidos). **Hay que dispararla a mano con `make ficha`:** los dos únicos schedules del
+  repositorio son `etiquetado_noticias` y `narrativa_diaria`, y ninguno materializa el
+  grafo. Mientras eso siga así, la frescura de la ficha depende de que el operador se
+  acuerde, y lo único que lo vigila es la comprobación `ficha_completa`. Si algún día hay
+  un pipeline diario, `ficha` va en él.
 - Informe de equivalencia versionado en `docs/evaluacion/`.
 
 ## Lo que este ADR no decide

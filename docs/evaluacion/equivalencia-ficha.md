@@ -5,7 +5,7 @@
 - **Municipios comparados:** 8.217 de 8.217 (exhaustivo, no muestreado)
 - **Resultado:** **idénticos — 0 diferencias**
 - **Duración:** 68 s
-- **Cómo reproducirlo:** `make equivalencia-ficha`
+- **No reproducible:** la ruta antigua y su test se borraron en el commit del corte. El test tal como corrió está en `77e2dc1`; este informe es la evidencia que queda.
 
 El documento que `construir_fichas` deja en `ficha_municipio` es idéntico, para los 8.217
 municipios, a la respuesta que `/municipio/{cod}` devolvía ejecutando 19 consultas contra
