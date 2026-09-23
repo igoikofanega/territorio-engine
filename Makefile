@@ -151,9 +151,6 @@ similares: ## 'Pueblos como el tuyo' (vecinos en features) → similar_municipio
 ficha: ## Materializa la ficha completa de cada municipio → ficha_municipio (ADR 0006)
 	docker compose run --rm orchestrator uv run dagster asset materialize --select ficha -m territorio_pipelines.definitions
 
-equivalencia-ficha: ## Criterio del ADR 0006: ficha materializada == ruta antigua (8.217 municipios)
-	cd services/orchestrator && uv run pytest tests/test_equivalencia_ficha.py -q
-
 rendimiento: ## Residuos out-of-sample (municipios contra pronóstico) → rendimiento_municipio
 	docker compose run --rm orchestrator uv run dagster asset materialize --select rendimiento -m territorio_pipelines.definitions
 
