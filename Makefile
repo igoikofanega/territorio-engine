@@ -148,6 +148,9 @@ ingest-servicios: ## Servicios OSM por municipio → municipio_servicios
 similares: ## 'Pueblos como el tuyo' (vecinos en features) → similar_municipio
 	docker compose run --rm orchestrator uv run dagster asset materialize --select similares -m territorio_pipelines.definitions
 
+ficha: ## Materializa la ficha completa de cada municipio → ficha_municipio (ADR 0006)
+	docker compose run --rm orchestrator uv run dagster asset materialize --select ficha -m territorio_pipelines.definitions
+
 rendimiento: ## Residuos out-of-sample (municipios contra pronóstico) → rendimiento_municipio
 	docker compose run --rm orchestrator uv run dagster asset materialize --select rendimiento -m territorio_pipelines.definitions
 

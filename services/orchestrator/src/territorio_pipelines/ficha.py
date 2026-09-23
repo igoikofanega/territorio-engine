@@ -11,7 +11,11 @@ corte, y va en otro commit (ADR 0006, decisión 6).
 
 from __future__ import annotations
 
+import json
 from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
 
 from .provincias import PROVINCIAS
 
@@ -242,3 +246,138 @@ def construir_ficha(cod: str, fuentes: Fuentes) -> dict[str, Any]:
 def construir_fichas(fuentes: Fuentes) -> dict[str, dict[str, Any]]:
     """Una ficha por municipio de `dim_municipio`."""
     return {cod: construir_ficha(cod, fuentes) for cod in fuentes["base"]}
+
+
+#: Una consulta por tabla, todos los municipios de golpe. La ruta antigua hacía estas
+#: mismas lecturas con `WHERE cod_municipio = :cod`, 19 veces por cada ficha servida.
+_POR_CLAVE: dict[str, str] = {
+    "base": """
+        SELECT cod_municipio, nombre, cod_provincia, cod_ccaa, superficie_km2,
+               ST_Y(ST_Centroid(geom_4326)) AS lat, ST_X(ST_Centroid(geom_4326)) AS lon
+        FROM dim_municipio
+    """,
+    "wiki": """
+        SELECT cod_municipio, altitud, web, imagen, escudo, gentilicio,
+               wiki_titulo, descripcion, wiki_imagen
+        FROM municipio_wiki
+    """,
+    # `DISTINCT ON` es el equivalente masivo de `ORDER BY anio DESC LIMIT 1` por municipio.
+    "indice": """
+        SELECT DISTINCT ON (cod_municipio)
+               cod_municipio, anio, score, c_renta, c_paro, c_alquiler,
+               c_envejecimiento, c_servicios
+        FROM indice_municipio
+        ORDER BY cod_municipio, anio DESC
+    """,
+    "clima": """
+        SELECT DISTINCT ON (cod_municipio)
+               cod_municipio, temp_media_anual AS temp, precip_anual_mm AS precip,
+               temp_max_media, temp_min_media, temp_min_abs,
+               dias_despejados, humedad_media
+        FROM fact_municipio_anual
+        WHERE temp_media_anual IS NOT NULL
+        ORDER BY cod_municipio, anio DESC
+    """,
+    "pred": """
+        SELECT cod_municipio, anio_base, anio_horizonte, pob_base, pob_proyectada,
+               cambio_pct, cambio_inf, cambio_sup, drivers
+        FROM prediccion_ml
+    """,
+    "arq": "SELECT cod_municipio, cluster, etiqueta FROM arquetipo_municipio",
+    "serv": """
+        SELECT cod_municipio, n_salud, n_educacion, n_comercio, n_total
+        FROM municipio_servicios
+    """,
+    "rsg": "SELECT cod_municipio, prob, nivel FROM riesgo_municipio",
+    "aisl": "SELECT cod_municipio, km_salud, km_educacion, km_capital FROM municipio_aislamiento",
+    "conect": "SELECT cod_municipio, pct_fibra, pct_100mbps, pct_5g FROM municipio_conectividad",
+    "aire": "SELECT cod_municipio, pm25, no2, pm10, o3 FROM municipio_aire",
+    "rend": "SELECT cod_municipio, residuo, z, clasificacion FROM rendimiento_municipio",
+    "cohorte": """
+        SELECT cod_municipio, anio_horizonte, pob_proyectada, cambio_pct, trayectoria
+        FROM proyeccion_cohorte
+    """,
+    "infl": """
+        SELECT cod_municipio, anio_inflexion, pend_antes, pend_despues, tipo, magnitud
+        FROM inflexion_municipio
+    """,
+    "demo": """
+        SELECT cod_municipio, saldo_vegetativo, saldo_migratorio, cambio_total,
+               dominante, tipo
+        FROM demografia_municipio
+    """,
+    "gem": """
+        SELECT g.cod_municipio, g.cod_gemelo, d.nombre, d.cod_provincia, g.distancia,
+               g.crec_propio, g.crec_gemelo, g.divergencia
+        FROM gemelo_municipio g
+        JOIN dim_municipio d ON d.cod_municipio = g.cod_gemelo
+    """,
+    "sim": "SELECT cod_municipio, similares FROM similar_municipio",
+}
+
+_SERIE = """
+    SELECT cod_municipio, anio, poblacion_total, paro_media_anual,
+           renta_neta_media_persona AS renta, alquiler_eur_m2 AS alquiler,
+           temp_media_anual AS temp, precip_anual_mm AS precip, pct_extranjeros,
+           flag_renta_secreto, flag_renta_asignada, paro_meses
+    FROM fact_municipio_anual
+    ORDER BY cod_municipio, anio
+"""
+
+_NOMBRES = "SELECT cod_municipio, nombre, cod_provincia FROM dim_municipio"
+
+
+def leer_fuentes(engine: Engine) -> Fuentes:
+    """Las 17 tablas, de una en una y enteras. 19 consultas en total, no 19 × 8.217."""
+    fuentes: Fuentes = {}
+    with engine.connect() as conn:
+        for clave, sql in _POR_CLAVE.items():
+            fuentes[clave] = {
+                fila["cod_municipio"]: fila
+                for fila in (dict(m) for m in conn.execute(text(sql)).mappings())
+            }
+        serie: dict[str, list[dict[str, Any]]] = {}
+        for fila in conn.execute(text(_SERIE)).mappings():
+            serie.setdefault(fila["cod_municipio"], []).append(dict(fila))
+        fuentes["serie"] = serie
+        fuentes["nombres"] = {
+            m["cod_municipio"]: dict(m) for m in conn.execute(text(_NOMBRES)).mappings()
+        }
+    return fuentes
+
+
+_UPSERT = """
+INSERT INTO ficha_municipio (cod_municipio, doc, generado_en)
+VALUES (:cod, CAST(:doc AS jsonb), now())
+ON CONFLICT (cod_municipio) DO UPDATE SET
+    doc = EXCLUDED.doc,
+    generado_en = EXCLUDED.generado_en
+"""
+
+_HUERFANAS = """
+DELETE FROM ficha_municipio
+WHERE cod_municipio NOT IN (SELECT cod_municipio FROM dim_municipio)
+"""
+
+
+def load_fichas() -> dict[str, int]:
+    """Materializa las fichas de todos los municipios. Nunca deja la tabla vacía.
+
+    Upsert más borrado de huérfanas en una transacción, no TRUNCATE + INSERT: desde el
+    ADR 0006 la API no tiene ruta de respaldo, así que una tabla vacía es la aplicación
+    caída, y el TRUNCATE deja una ventana en la que lo está.
+    """
+    from .db import engine
+
+    fuentes = leer_fuentes(engine)
+    fichas = construir_fichas(fuentes)
+    with engine.begin() as conn:
+        conn.execute(
+            text(_UPSERT),
+            [
+                {"cod": cod, "doc": json.dumps(doc, ensure_ascii=False, sort_keys=True)}
+                for cod, doc in fichas.items()
+            ],
+        )
+        huerfanas = conn.execute(text(_HUERFANAS)).rowcount
+    return {"municipios": len(fichas), "huerfanas_borradas": int(huerfanas or 0)}

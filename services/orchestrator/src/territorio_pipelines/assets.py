@@ -488,3 +488,45 @@ def proyeccion_cohorte(context: AssetExecutionContext) -> int:
     context.add_output_metadata(result)
     context.log.info(f"proyeccion_cohorte: {result}")
     return result["municipios"]
+
+
+@asset(
+    group_name="modelo",
+    deps=[
+        dim_municipio,
+        padron,
+        paro_sepe,
+        renta_adrh,
+        alquiler,
+        clima,
+        nacionalidad,
+        servicios,
+        aislamiento,
+        wikidata,
+        wikipedia,
+        aire,
+        fibra,
+        indice,
+        prediccion_ml,
+        riesgo,
+        demografia,
+        inflexiones,
+        rendimiento,
+        gemelos,
+        arquetipos,
+        similares,
+        proyeccion_cohorte,
+    ],
+)
+def ficha(context: AssetExecutionContext) -> int:
+    """Ficha completa ya ensamblada → ficha_municipio. Requiere 0034. ADR 0006.
+
+    Nodo terminal del grafo: depende de los veintitrés assets que alimentan las 17 tablas
+    que la ficha resume. Sale verboso y es correcto — es literalmente lo que es.
+    """
+    from .ficha import load_fichas
+
+    result = load_fichas()
+    context.add_output_metadata(result)
+    context.log.info(f"ficha: {result}")
+    return result["municipios"]

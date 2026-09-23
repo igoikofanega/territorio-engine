@@ -20,7 +20,7 @@ from dagster import AssetCheckResult, AssetCheckSeverity, asset_check
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from .assets import dim_municipio, padron
+from .assets import dim_municipio, ficha, padron
 
 #: Municipios de España según el IGN, que es la fuente de `dim_municipio`. La cifra se
 #: mueve poco (fusiones muy ocasionales), así que una desviación grande delata una carga
@@ -168,10 +168,38 @@ def ningun_anio_pierde_cobertura() -> AssetCheckResult:
     )
 
 
+@asset_check(asset=ficha, blocking=True)
+def ficha_completa() -> AssetCheckResult:
+    """Todos los municipios tienen ficha materializada.
+
+    Desde el ADR 0006 la API no tiene ruta de respaldo: un municipio sin ficha es un 404 en
+    la aplicación, no una consulta más lenta. Esta comprobación es lo que convierte ese 404
+    en un fallo del pipeline, que es donde se puede ver.
+    """
+    from .db import engine
+
+    sin_ficha = _uno(
+        engine,
+        """
+        SELECT count(*) FROM dim_municipio d
+        WHERE NOT EXISTS (
+            SELECT 1 FROM ficha_municipio f WHERE f.cod_municipio = d.cod_municipio
+        )
+        """,
+    )
+    return AssetCheckResult(
+        passed=sin_ficha == 0,
+        severity=AssetCheckSeverity.ERROR,
+        description=f"{sin_ficha} municipios sin ficha materializada",
+        metadata={"sin_ficha": sin_ficha},
+    )
+
+
 COMPROBACIONES = [
     codigos_de_municipio_bien_formados,
     el_censo_de_municipios_esta_completo,
     la_clave_de_la_matriz_es_unica,
     la_poblacion_es_plausible,
     ningun_anio_pierde_cobertura,
+    ficha_completa,
 ]
