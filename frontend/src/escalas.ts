@@ -53,8 +53,10 @@ export const RIESGO_COLORES: Record<"rojo" | "ambar" | "verde", string> = {
 export const ESCALAS: Record<
   Modo,
   {
-    endpoint: string; etiqueta: string; icono: LucideIcon; titulo: string; campo: string; sufijo: string;
-    anios?: string; categorico?: boolean; buckets: [number, string][];
+    /** Nombre del fichero de valores: `/capas/valores/<prov>/<capa>.json` (ADR 0007).
+     *  La lista de años, si la capa tiene, viene dentro de ese fichero. */
+    capa: string; etiqueta: string; icono: LucideIcon; titulo: string; campo: string; sufijo: string;
+    categorico?: boolean; buckets: [number, string][];
     /** Línea corta bajo la leyenda, solo donde el color no se explica solo (divergentes,
      * o hue que no sigue la convención "oscuro = más"). El resto no la necesita: el
      * rango con su unidad ya dice lo que hace falta. */
@@ -62,101 +64,101 @@ export const ESCALAS: Record<
   }
 > = {
   arquetipos: {
-    endpoint: "arquetipos.geojson", etiqueta: "Arquetipos", icono: Shapes, titulo: "Arquetipos", campo: "cluster", sufijo: "", categorico: true, buckets: [],
+    capa: "arquetipos", etiqueta: "Arquetipos", icono: Shapes, titulo: "Arquetipos", campo: "cluster", sufijo: "", categorico: true, buckets: [],
   },
   indice: {
-    endpoint: "indice.geojson", etiqueta: "¿Dónde vivir?", icono: Compass, titulo: "Índice 0-100", campo: "score", sufijo: "/100",
+    capa: "indice", etiqueta: "¿Dónde vivir?", icono: Compass, titulo: "Índice 0-100", campo: "score", sufijo: "/100",
     buckets: [[70, "#006837"], [55, "#31a354"], [45, "#78c679"], [30, "#c2e699"], [0, "#ffffcc"]],
   },
   poblacion: {
-    endpoint: "coropleta.geojson", etiqueta: "Población", icono: Users, titulo: "Habitantes", campo: "poblacion_total", sufijo: " hab", anios: "poblacion/anios",
+    capa: "coropleta", etiqueta: "Población", icono: Users, titulo: "Habitantes", campo: "poblacion_total", sufijo: " hab",
     buckets: [[100000, "#08306b"], [20000, "#2171b5"], [5000, "#4292c6"], [1000, "#6baed6"], [500, "#9ecae1"], [100, "#c6dbef"], [0, "#deebf7"]],
   },
   renta: {
-    endpoint: "renta.geojson", etiqueta: "Renta", icono: Wallet, titulo: "Renta €/persona", campo: "renta", sufijo: " €", anios: "renta/anios",
+    capa: "renta", etiqueta: "Renta", icono: Wallet, titulo: "Renta €/persona", campo: "renta", sufijo: " €",
     buckets: [[20000, "#00441b"], [15000, "#238b45"], [12000, "#66c2a4"], [9000, "#b2e2e2"], [0, "#edf8fb"]],
   },
   alquiler: {
-    endpoint: "alquiler.geojson", etiqueta: "Alquiler", icono: Home, titulo: "Alquiler €/m²", campo: "alquiler", sufijo: " €/m²", anios: "alquiler/anios",
+    capa: "alquiler", etiqueta: "Alquiler", icono: Home, titulo: "Alquiler €/m²", campo: "alquiler", sufijo: " €/m²",
     buckets: [[12, "#4a1486"], [9, "#6a51a3"], [7, "#9e9ac8"], [5, "#cbc9e2"], [0, "#f2f0f7"]],
   },
   paro: {
-    endpoint: "paro.geojson", etiqueta: "Paro", icono: Briefcase, titulo: "Paro ‰ hab", campo: "paro_1000", sufijo: "‰", anios: "paro/anios",
+    capa: "paro", etiqueta: "Paro", icono: Briefcase, titulo: "Paro ‰ hab", campo: "paro_1000", sufijo: "‰",
     buckets: [[150, "#67000d"], [100, "#cb181d"], [60, "#fb6a4a"], [30, "#fcae91"], [0, "#fee5d9"]],
   },
   extranjeros: {
-    endpoint: "extranjeros.geojson", etiqueta: "Extranjeros", icono: UsersRound, titulo: "% población extranjera", campo: "pct_extranjeros", sufijo: "%", anios: "extranjeros/anios",
+    capa: "extranjeros", etiqueta: "Extranjeros", icono: UsersRound, titulo: "% población extranjera", campo: "pct_extranjeros", sufijo: "%",
     buckets: [[25, "#4a1486"], [15, "#6a51a3"], [10, "#807dba"], [5, "#bcbddc"], [0, "#f2f0f7"]],
   },
   fibra: {
-    endpoint: "fibra.geojson", etiqueta: "Fibra / banda ancha", icono: Wifi, titulo: "% hogares con fibra (FTTH)", campo: "pct_fibra", sufijo: "%",
+    capa: "fibra", etiqueta: "Fibra / banda ancha", icono: Wifi, titulo: "% hogares con fibra (FTTH)", campo: "pct_fibra", sufijo: "%",
     buckets: [[95, "#08519c"], [80, "#3182bd"], [50, "#6baed6"], [20, "#bdd7e7"], [0, "#eff3ff"]],
   },
   aire: {
-    endpoint: "aire.geojson", etiqueta: "Calidad del aire", icono: Wind, titulo: "PM2.5 media anual (µg/m³)", campo: "pm25", sufijo: " µg/m³",
+    capa: "aire", etiqueta: "Calidad del aire", icono: Wind, titulo: "PM2.5 media anual (µg/m³)", campo: "pm25", sufijo: " µg/m³",
     // más oscuro = más contaminación (referencia OMS: 5 µg/m³ anual)
     buckets: [[15, "#7a0177"], [12, "#c51b8a"], [10, "#f768a1"], [7, "#fbb4b9"], [0, "#feebe2"]],
   },
   servicios: {
-    endpoint: "servicios.geojson", etiqueta: "Servicios", icono: Store, titulo: "Servicios ‰ hab (OSM)", campo: "serv_1000", sufijo: "‰",
+    capa: "servicios", etiqueta: "Servicios", icono: Store, titulo: "Servicios ‰ hab (OSM)", campo: "serv_1000", sufijo: "‰",
     buckets: [[8, "#084594"], [4, "#2171b5"], [2, "#6baed6"], [1, "#c6dbef"], [0, "#f7fbff"]],
   },
   clima: {
-    endpoint: "clima.geojson", etiqueta: "Clima", icono: CloudSun, titulo: "Temp. media °C", campo: "temp", sufijo: " °C",
+    capa: "clima", etiqueta: "Clima", icono: CloudSun, titulo: "Temp. media °C", campo: "temp", sufijo: " °C",
     buckets: [[18, "#d73027"], [15, "#fc8d59"], [12, "#fee090"], [9, "#91bfdb"], [0, "#4575b4"]],
     lectura: "Rojo = más cálido · Azul = más frío",
   },
   aislamiento: {
-    endpoint: "aislamiento.geojson", etiqueta: "Aislamiento", icono: MapPinOff, titulo: "Km a sanidad", campo: "km_salud", sufijo: " km",
+    capa: "aislamiento", etiqueta: "Aislamiento", icono: MapPinOff, titulo: "Km a sanidad", campo: "km_salud", sufijo: " km",
     buckets: [[20, "#54278f"], [10, "#756bb1"], [5, "#9e9ac8"], [2, "#cbc9e2"], [0, "#f2f0f7"]],
   },
   sol: {
-    endpoint: "clima.geojson", etiqueta: "Días de sol", icono: Sun, titulo: "Días despejados/año", campo: "dias_despejados", sufijo: " días",
+    capa: "clima", etiqueta: "Días de sol", icono: Sun, titulo: "Días despejados/año", campo: "dias_despejados", sufijo: " días",
     buckets: [[120, "#b30000"], [90, "#e34a33"], [60, "#fc8d59"], [40, "#fdcc8a"], [0, "#fef0d9"]],
   },
   frio: {
-    endpoint: "clima.geojson", etiqueta: "Frío invernal", icono: Snowflake, titulo: "Media de mínimas (°C)", campo: "temp_min_media", sufijo: " °C",
+    capa: "clima", etiqueta: "Frío invernal", icono: Snowflake, titulo: "Media de mínimas (°C)", campo: "temp_min_media", sufijo: " °C",
     buckets: [[12, "#fee5d9"], [8, "#c6dbef"], [5, "#9ecae1"], [2, "#4292c6"], [-100, "#08519c"]],
   },
   envejecimiento: {
-    endpoint: "envejecimiento.geojson", etiqueta: "Envejecimiento", icono: Hourglass, titulo: "Índice envejec.", campo: "indice", sufijo: "", anios: "envejecimiento/anios",
+    capa: "envejecimiento", etiqueta: "Envejecimiento", icono: Hourglass, titulo: "Índice envejec.", campo: "indice", sufijo: "",
     buckets: [[400, "#800026"], [200, "#bd0026"], [120, "#e31a1c"], [80, "#fc4e2a"], [40, "#feb24c"], [0, "#ffffb2"]],
   },
   lisa_crecimiento: {
-    endpoint: "lisa.geojson?var=crecimiento", etiqueta: "Hot spots crecimiento", icono: Flame, titulo: "Clusters de crecimiento (LISA)", campo: "categoria", sufijo: "", categorico: true, buckets: [],
+    capa: "lisa-crecimiento", etiqueta: "Hot spots crecimiento", icono: Flame, titulo: "Clusters de crecimiento (LISA)", campo: "categoria", sufijo: "", categorico: true, buckets: [],
   },
   lisa_renta: {
-    endpoint: "lisa.geojson?var=renta", etiqueta: "Hot spots renta", icono: Flame, titulo: "Clusters de renta (LISA)", campo: "categoria", sufijo: "", categorico: true, buckets: [],
+    capa: "lisa-renta", etiqueta: "Hot spots renta", icono: Flame, titulo: "Clusters de renta (LISA)", campo: "categoria", sufijo: "", categorico: true, buckets: [],
   },
   rendimiento: {
-    endpoint: "rendimiento.geojson", etiqueta: "Contra pronóstico", icono: Target, titulo: "Residuo vs predicho (pp)", campo: "residuo", sufijo: " pp",
+    capa: "rendimiento", etiqueta: "Contra pronóstico", icono: Target, titulo: "Residuo vs predicho (pp)", campo: "residuo", sufijo: " pp",
     // divergente RdBu: azul = sobre-rinde, rojo = bajo-rinde
     buckets: [[15, "#2166ac"], [5, "#67a9cf"], [-5, "#f7f7f7"], [-15, "#ef8a62"], [-1000, "#b2182b"]],
     lectura: "Azul = crece más de lo esperado · Rojo = crece menos",
   },
   inflexion: {
-    endpoint: "inflexion.geojson", etiqueta: "Punto de inflexión", icono: Milestone, titulo: "¿Cómo cambió la tendencia?", campo: "tipo", sufijo: "", categorico: true, buckets: [],
+    capa: "inflexion", etiqueta: "Punto de inflexión", icono: Milestone, titulo: "¿Cómo cambió la tendencia?", campo: "tipo", sufijo: "", categorico: true, buckets: [],
   },
   demografia: {
-    endpoint: "demografia.geojson", etiqueta: "Motor demográfico", icono: Baby, titulo: "¿Qué mueve la población?", campo: "tipo", sufijo: "", categorico: true, buckets: [],
+    capa: "demografia", etiqueta: "Motor demográfico", icono: Baby, titulo: "¿Qué mueve la población?", campo: "tipo", sufijo: "", categorico: true, buckets: [],
   },
   prediccion: {
-    endpoint: "prediccion.geojson", etiqueta: "Predicción ML", icono: Sparkles, titulo: "Cambio a 2028", campo: "cambio_pct", sufijo: "%",
+    capa: "prediccion", etiqueta: "Predicción ML", icono: Sparkles, titulo: "Cambio a 2028", campo: "cambio_pct", sufijo: "%",
     buckets: FUT_BUCKETS,
     lectura: "Azul = gana población · Rojo = pierde población",
   },
   futuro: {
-    endpoint: "futuro.geojson", etiqueta: "Futuro (tendencia)", icono: TrendingUp, titulo: "Cambio a 2035", campo: "cambio_pct", sufijo: "%",
+    capa: "futuro", etiqueta: "Futuro (tendencia)", icono: TrendingUp, titulo: "Cambio a 2035", campo: "cambio_pct", sufijo: "%",
     buckets: FUT_BUCKETS,
     lectura: "Azul = gana población · Rojo = pierde población",
   },
   futuro_cohorte: {
-    endpoint: "futuro-cohorte.geojson", etiqueta: "Futuro (cohorte)", icono: Baby, titulo: "Cambio a 2037", campo: "cambio_pct", sufijo: "%",
+    capa: "futuro-cohorte", etiqueta: "Futuro (cohorte)", icono: Baby, titulo: "Cambio a 2037", campo: "cambio_pct", sufijo: "%",
     buckets: FUT_BUCKETS,
     lectura: "Azul = gana población · Rojo = pierde población",
   },
   riesgo: {
-    endpoint: "riesgo.geojson", etiqueta: "Riesgo despoblación", icono: Siren, titulo: "P(pérdida fuerte) %", campo: "prob", sufijo: "%",
+    capa: "riesgo", etiqueta: "Riesgo despoblación", icono: Siren, titulo: "P(pérdida fuerte) %", campo: "prob", sufijo: "%",
     // semáforo: verde <30, ámbar 30-60, rojo >=60. Verde/rojo es intrínsecamente el par
     // más difícil para daltonismo (son los dos extremos del eje de confusión), pero pasa
     // el chequeo (ΔE 11,0 deuteranopia, por encima del suelo de 8): se mantiene por su

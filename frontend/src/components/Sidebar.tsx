@@ -53,7 +53,6 @@ export default function Sidebar({
   nMunicipios: number | null;
   error: string | null;
 }) {
-  const esc = ESCALAS[modo];
   return (
     <aside className="sidebar">
       <div className="sidebar-head">
@@ -90,7 +89,7 @@ export default function Sidebar({
               <option key={p.cod} value={p.cod}>{p.nombre}</option>
             ))}
           </select>
-          {esc.anios && vista === "mapa" && (
+          {anios.length > 0 && vista === "mapa" && (
             <select className="input" style={{ width: 92, flexShrink: 0 }} value={anioSel ?? ""} onChange={(e) => onAnio(Number(e.target.value))}>
               {anios.map((y) => <option key={y} value={y}>{y}</option>)}
             </select>

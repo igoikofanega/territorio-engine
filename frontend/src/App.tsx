@@ -1,6 +1,14 @@
 import "leaflet/dist/leaflet.css";
 
 import type { Feature, FeatureCollection, GeoJsonProperties } from "geojson";
+
+import {
+  cargarGeometria,
+  cargarValores,
+  type Geometria,
+  reconstruir,
+  type Valores,
+} from "./capas";
 import L, { type Layer, type PathOptions } from "leaflet";
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useState } from "react";
@@ -54,6 +62,8 @@ function FitBounds({ geo }: { geo: FeatureCollection | null }) {
 
 export default function App() {
   const [provincias, setProvincias] = useState<Prov[]>([]);
+  const [geometria, setGeometria] = useState<Geometria | null>(null);
+  const [valores, setValores] = useState<Valores | null>(null);
   const [prov, setProv] = useState("31"); // Navarra por defecto
   const [modo, setModo] = useState<Modo>("poblacion");
   const [anios, setAnios] = useState<number[]>([]);
@@ -113,32 +123,33 @@ export default function App() {
     fetch(`${API}/provincias`).then((r) => r.json()).then(setProvincias).catch(() => {});
   }, []);
 
-  // Años disponibles según el modo
+  // Geometría de la provincia + valores de la capa (ADR 0007). La geometría se cachea:
+  // cambiar de capa ya no la vuelve a traer, y cambiar de año no trae nada.
   useEffect(() => {
-    if (!esc.anios) {
-      setAnios([]);
-      setAnioSel(null);
-      return;
-    }
-    fetch(`${API}/${esc.anios}`).then((r) => r.json()).then((ys: number[]) => {
-      setAnios(ys);
-      setAnioSel(ys[0] ?? null);
-    }).catch(() => {});
-  }, [modo, esc.anios]);
-
-  // Datos del mapa
-  useEffect(() => {
-    if (esc.anios && anioSel == null) return; // esperando a tener año
+    let vigente = true;
     setError(null);
     setCargando(true);
-    const sep = esc.endpoint.includes("?") ? "&" : "?";
-    const q = esc.anios ? `${sep}prov=${prov}&anio=${anioSel}` : `${sep}prov=${prov}`;
-    fetch(`${API}/${esc.endpoint}${q}`)
-      .then((r) => r.json())
-      .then(setGeo)
-      .catch(() => setError(`No se pudo cargar /${esc.endpoint}`))
-      .finally(() => setCargando(false));
-  }, [prov, modo, anioSel, esc.endpoint, esc.anios]);
+    Promise.all([cargarGeometria(prov), cargarValores(prov, esc.capa)])
+      .then(([g, v]) => {
+        if (!vigente) return;
+        setGeometria(g);
+        setValores(v);
+        setAnios(v.anios ?? []);
+        setAnioSel(v.anios?.[0] ?? null);
+      })
+      .catch((e: Error) => vigente && setError(e.message))
+      .finally(() => vigente && setCargando(false));
+    return () => {
+      vigente = false;
+    };
+  }, [prov, esc.capa]);
+
+  // Repintar es unir lo que ya está en memoria: sin petición.
+  useEffect(() => {
+    if (!geometria || !valores) return;
+    if (valores.anios !== null && anioSel == null) return; // esperando a tener año
+    setGeo(reconstruir(geometria, valores, anioSel));
+  }, [geometria, valores, anioSel]);
 
   const categorias = modo.startsWith("lisa_")
     ? LISA_LEYENDA
@@ -289,7 +300,7 @@ export default function App() {
         )}
         {vista === "mapa" && !cargando && !error && geo && geo.features.length === 0 && (
           <div className="panel" style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", zIndex: 1000, padding: "14px 18px", fontSize: 13, color: "var(--text-2)", textAlign: "center", maxWidth: 260 }}>
-            Sin datos de «{esc.etiqueta}» para esta provincia{esc.anios && anioSel ? ` en ${anioSel}` : ""}.
+            Sin datos de «{esc.etiqueta}» para esta provincia{anioSel ? ` en ${anioSel}` : ""}.
           </div>
         )}
         <AnimatePresence>

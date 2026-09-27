@@ -42,9 +42,15 @@ capas/
 ```
 
 **Se escriben en JSON plano, sin comprimir.** Comprimir es trabajo del que sirve:
-CloudFront lo hace al vuelo para `application/json`, y el servidor de desarrollo de Vite
-también. Escribir `.json.gz` obligaría a fijar `Content-Encoding` a mano en S3 y a que el
-dev server hiciera lo mismo, a cambio de nada — el byte que viaja es el mismo.
+CloudFront lo hace al vuelo para `application/json`. Escribir `.json.gz` obligaría a fijar
+`Content-Encoding` a mano en S3 a cambio de nada.
+
+> **Corregido el 27-09-2026, tras medirlo:** este apartado decía también que el servidor de
+> desarrollo de Vite comprime. **No lo hace** con los ficheros de `public/`: devuelve los
+> 318.076 bytes de la geometría sin `Content-Encoding`. Solo afecta al desarrollo en local,
+> donde 318 KB por `localhost` no se notan, y añadir un plugin de compresión para eso sería
+> justo lo que la regla de código mínimo prohíbe. En producción sí se comprime, porque lo
+> hace CloudFront.
 
 Cada fichero de valores lleva **todos los años** de esa capa:
 

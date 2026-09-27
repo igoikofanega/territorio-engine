@@ -40,9 +40,9 @@ describe("catálogo de modos", () => {
     expect(huerfanas).toEqual([]);
   });
 
-  it("cada modo declara endpoint, campo y etiqueta", () => {
+  it("cada modo declara capa, campo y etiqueta", () => {
     for (const [modo, esc] of Object.entries(ESCALAS)) {
-      expect(esc.endpoint, modo).toBeTruthy();
+      expect(esc.capa, modo).toBeTruthy();
       expect(esc.campo, modo).toBeTruthy();
       expect(esc.etiqueta, modo).toBeTruthy();
     }
@@ -143,10 +143,17 @@ describe("PESOS_DEFECTO", () => {
 });
 
 describe("cobertura del catálogo", () => {
-  it("los modos con serie temporal declaran su endpoint de años", () => {
-    const conAnios: Modo[] = ["poblacion", "renta", "alquiler", "paro", "extranjeros"];
-    for (const modo of conAnios) {
-      expect(ESCALAS[modo].anios, modo).toBeTruthy();
+  it("los modos con serie temporal apuntan a su capa", () => {
+    // Desde el ADR 0007 la lista de años viene DENTRO del fichero de valores, no de un
+    // endpoint `/xxx/anios`, así que aquí ya no hay nada que declarar. Lo que sigue
+    // mereciendo protección es que estos modos existan y apunten a la capa correcta:
+    // un renombrado silencioso dejaría el mapa pidiendo un fichero que nadie genera.
+    const conAnios: Record<string, string> = {
+      poblacion: "coropleta", renta: "renta", alquiler: "alquiler",
+      paro: "paro", extranjeros: "extranjeros", envejecimiento: "envejecimiento",
+    };
+    for (const [modo, capa] of Object.entries(conAnios)) {
+      expect(ESCALAS[modo as Modo].capa, modo).toBe(capa);
     }
   });
 });
