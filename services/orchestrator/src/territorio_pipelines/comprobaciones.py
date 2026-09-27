@@ -20,7 +20,7 @@ from dagster import AssetCheckResult, AssetCheckSeverity, asset_check
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from .assets import dim_municipio, ficha, padron
+from .assets import capas, dim_municipio, ficha, padron
 
 #: Municipios de España según el IGN, que es la fuente de `dim_municipio`. La cifra se
 #: mueve poco (fusiones muy ocasionales), así que una desviación grande delata una carga
@@ -36,6 +36,24 @@ POBLACION_MAX = 4_000_000
 def _uno(engine: Engine, sql: str) -> int:
     with engine.connect() as conn:
         return int(conn.execute(text(sql)).scalar_one())
+
+
+def _valores(engine: Engine, sql: str) -> list:
+    with engine.connect() as conn:
+        return [r[0] for r in conn.execute(text(sql))]
+
+
+def _anio_max_en_ficheros(raiz, provs) -> int:
+    """El año más alto que aparece en cualquier fichero de valores con año."""
+    import json
+
+    mayor = 0
+    for p in provs:
+        for f in (raiz / "valores" / p).glob("*.json"):
+            anios = json.loads(f.read_text(encoding="utf-8")).get("anios")
+            if anios:
+                mayor = max(mayor, max(anios))
+    return mayor
 
 
 @asset_check(asset=dim_municipio, blocking=True)
@@ -226,6 +244,46 @@ def ficha_completa() -> AssetCheckResult:
     )
 
 
+@asset_check(asset=capas, blocking=True)
+def capas_completas() -> AssetCheckResult:
+    """Están los ficheros de todas las provincias y no se han quedado atrás de la matriz.
+
+    Misma lógica que `ficha_completa`: contar no basta. Si se recarga el padrón con un año
+    nuevo y se olvida `make capas`, los 1.188 ficheros siguen ahí y el mapa serviría
+    indefinidamente el año anterior, sin que nada falle.
+    """
+    from .capas import CAPAS
+    from .capas_io import DESTINO
+    from .db import engine
+
+    provs = _valores(engine, "SELECT DISTINCT cod_provincia FROM dim_municipio")
+    faltan_geom = [p for p in provs if not (DESTINO / "geometria" / f"{p}.json").is_file()]
+    faltan_val = [
+        f"{p}/{c.nombre}"
+        for p in provs
+        for c in CAPAS
+        if not (DESTINO / "valores" / p / f"{c.nombre}.json").is_file()
+    ]
+    anio_matriz = _uno(engine, "SELECT coalesce(max(anio), 0) FROM fact_municipio_anual")
+    anio_capa = _anio_max_en_ficheros(DESTINO, provs)
+
+    problemas = []
+    if faltan_geom:
+        problemas.append(f"{len(faltan_geom)} provincias sin geometría")
+    if faltan_val:
+        problemas.append(f"{len(faltan_val)} ficheros de valores ausentes")
+    if anio_capa < anio_matriz:
+        problemas.append(f"rancias: la matriz llega a {anio_matriz} y las capas a {anio_capa}")
+
+    return AssetCheckResult(
+        passed=not problemas,
+        severity=AssetCheckSeverity.ERROR,
+        description="; ".join(problemas)
+        or f"{len(provs)} provincias al día (último año {anio_capa})",
+        metadata={"provincias": len(provs), "anio_matriz": anio_matriz, "anio_capas": anio_capa},
+    )
+
+
 COMPROBACIONES = [
     codigos_de_municipio_bien_formados,
     el_censo_de_municipios_esta_completo,
@@ -233,4 +291,5 @@ COMPROBACIONES = [
     la_poblacion_es_plausible,
     ningun_anio_pierde_cobertura,
     ficha_completa,
+    capas_completas,
 ]

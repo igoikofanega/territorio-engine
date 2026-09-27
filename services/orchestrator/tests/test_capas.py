@@ -295,3 +295,29 @@ def test_la_capa_base_es_la_geometria_sin_mas():
     fc = reconstruir_municipios(_GEOM)
     assert "properties" not in fc
     assert fc["features"][0]["properties"] == {"cod_municipio": "31001", "nombre": "Abáigar"}
+
+
+def test_el_anio_de_cada_capa_filtra_como_su_endpoint_de_anios():
+    """La lista de años del fichero tiene que ser la que `/xxx/anios` devolvía.
+
+    `fact_municipio_anual` tiene años a medio cargar: 2026 llegó con paro del SEPE y sin
+    Padrón. El endpoint `/poblacion/anios` filtra `poblacion_total IS NOT NULL` justo por
+    eso —su docstring cuenta que sin el filtro el mapa abría vacío— pero el `Anio` de
+    `coropleta` en el registro no declaraba columna, así que `max(anio)` daba 2026.
+
+    Nunca se notó porque el frontend siempre manda el año explícito. Al pasar a ficheros sí
+    se notaría: 2026 entraría en la lista, sería el primero del selector y el mapa abriría
+    en blanco. El registro pasa a decir lo que el endpoint ya hacía.
+    """
+    filtros = {
+        "coropleta": ("fact_municipio_anual", "poblacion_total"),
+        "renta": ("fact_municipio_anual", "renta_neta_media_persona"),
+        "alquiler": ("fact_municipio_anual", "alquiler_eur_m2"),
+        "paro": ("fact_municipio_anual", "paro_media_anual"),
+        "extranjeros": ("fact_municipio_anual", "pct_extranjeros"),
+        "envejecimiento": ("fact_piramide", None),
+    }
+    for nombre, (tabla, columna) in filtros.items():
+        anio = CAPAS_POR_NOMBRE[nombre].anio
+        assert anio is not None, nombre
+        assert (anio.tabla, anio.columna) == (tabla, columna), nombre

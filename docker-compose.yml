@@ -67,6 +67,9 @@ services:
       # El informe de evaluación también se versiona: es la evidencia detrás de
       # las cifras del README, que antes se copiaban a mano desde MLflow.
       - ./docs/evaluacion:/app/docs/evaluacion
+      # Las capas del mapa (ADR 0007). Se escriben aquí y Vite las sirve en /capas/*,
+      # el mismo camino que tendrán en S3. Ignorado por git: son ~31 MB generados.
+      - ./frontend/public/capas:/data/capas
       - dagster_home:/dagster_home
     depends_on:
       db:

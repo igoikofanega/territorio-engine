@@ -24,6 +24,9 @@ node_modules/
 dist/
 *.local
 
+# Capas del mapa generadas por el pipeline (ADR 0007). ~31 MB.
+frontend/public/capas/
+
 # Env
 .env
 .env.*

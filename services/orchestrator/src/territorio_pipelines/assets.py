@@ -530,3 +530,45 @@ def ficha(context: AssetExecutionContext) -> int:
     context.add_output_metadata(result)
     context.log.info(f"ficha: {result}")
     return result["municipios"]
+
+
+@asset(
+    group_name="modelo",
+    deps=[
+        dim_municipio,
+        padron,
+        paro_sepe,
+        renta_adrh,
+        alquiler,
+        clima,
+        nacionalidad,
+        piramide,
+        servicios,
+        aislamiento,
+        wikidata,
+        aire,
+        fibra,
+        indice,
+        prediccion_ml,
+        riesgo,
+        demografia,
+        inflexiones,
+        rendimiento,
+        arquetipos,
+        proyeccion,
+        proyeccion_cohorte,
+        lisa,
+    ],
+)
+def capas(context: AssetExecutionContext) -> int:
+    """Capas del mapa como ficheros estáticos → /data/capas. ADR 0007.
+
+    Una consulta con geometría y ~30 sin ella. Esa asimetría es el punto: la simplificación
+    se paga una vez para toda España, no 22 veces y por cada año.
+    """
+    from .capas_io import load_capas
+
+    result = load_capas()
+    context.add_output_metadata(result)
+    context.log.info(f"capas: {result}")
+    return int(result["valores"])

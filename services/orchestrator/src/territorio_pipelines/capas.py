@@ -92,7 +92,10 @@ CAPAS: tuple[Capa, ...] = (
         tabla="fact_municipio_anual",
         alias="f",
         join_por_anio=True,
-        anio=Anio("fact_municipio_anual", parametro=True),
+        # `poblacion_total` no estaba declarada en el registro de la API, pero
+        # `/poblacion/anios` sí la filtraba. Sin ella, max(anio) da 2026 —el año que llegó
+        # con paro del SEPE y sin Padrón— y el mapa abriría en blanco.
+        anio=Anio("fact_municipio_anual", "poblacion_total", parametro=True),
         campos=(
             ("f.poblacion_total", "poblacion_total"),
             ("round(f.poblacion_total / NULLIF(d.superficie_km2, 0))::int", "densidad"),
