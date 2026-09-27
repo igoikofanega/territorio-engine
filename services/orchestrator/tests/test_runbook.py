@@ -26,6 +26,17 @@ def test_el_readme_existe():
     assert _README.is_file(), f"no está {_README}"
 
 
+def test_la_carga_documenta_make_capas():
+    """Sin `make capas` el mapa no pinta nada: no hay ficheros que servir (ADR 0007).
+
+    Mismo motivo que `make ficha`, y con la misma consecuencia silenciosa: la comprobación
+    `capas_completas` solo corre si materializas `capas`, que es justo el paso que faltaría.
+    """
+    assert "make capas" in _seccion_de_carga(), (
+        "sin `make capas` el mapa abre sin capas y nada lo avisa"
+    )
+
+
 def test_la_carga_documenta_make_ficha():
     assert "make ficha" in _seccion_de_carga(), (
         "sin `make ficha` una instalación limpia deja /municipio/{cod} en 404"

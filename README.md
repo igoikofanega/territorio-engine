@@ -331,18 +331,25 @@ make riesgo          # calibrated depopulation risk
 make arquetipos      # K-means archetypes
 make proyectar       # cohort-component projection
 make ficha           # assemble the per-municipality document  ← required, see below
+make capas           # write the map layers as static files    ← required, see below
 ```
 
-**`make ficha` is not optional, and it goes last.** Since
-[ADR 0006](docs/adr/0006-ficha-materializada.md) the API does not build the municipality
-page on the fly: it reads a precomputed JSONB document from `ficha_municipio`, with no
-fallback. Skip this step and `/municipio/{cod}` returns **404 for all 8,217
-municipalities** — the main screen of the frontend stops working, and nothing at startup
-warns you, because the `ficha_completa` check only runs when you materialise `ficha`.
+**`make ficha` and `make capas` are not optional, and they go last.** Since
+[ADR 0006](docs/adr/0006-ficha-materializada.md) and
+[ADR 0007](docs/adr/0007-capas-como-ficheros.md) the API builds neither the municipality
+page nor the map layers on the fly, and there is no fallback:
 
-The same ordering applies when deploying: migrate, load, `make ficha`, *then* point traffic
-at the API. And re-run `make ficha` after reloading any source table, or the page will keep
-serving the previous snapshot.
+| Skip this | And this breaks |
+|---|---|
+| `make ficha` | `/municipio/{cod}` returns **404 for all 8,217 municipalities** — the detail panel stops working |
+| `make capas` | `frontend/public/capas/` stays empty — **the map draws nothing** |
+
+Nothing at startup warns you: the `ficha_completa` and `capas_completas` checks only run
+when you materialise those assets, which is precisely the step that would be missing.
+
+The same ordering applies when deploying: migrate, load, `make ficha`, `make capas`, *then*
+point traffic at the app. And re-run both after reloading any source table, or they will
+keep serving the previous snapshot.
 
 `make help` lists every target. Two caveats worth knowing before you start: `ingest-clima`
 takes ~40 minutes because AEMET's API is rate-limited to one station every 3 seconds and
