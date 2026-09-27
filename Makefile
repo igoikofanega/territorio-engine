@@ -154,6 +154,9 @@ ficha: ## Materializa la ficha completa de cada municipio → ficha_municipio (A
 capas: ## Genera las capas del mapa como ficheros → frontend/public/capas (ADR 0007)
 	docker compose run --rm orchestrator uv run dagster asset materialize --select capas -m territorio_pipelines.definitions
 
+equivalencia-capas: ## Criterio del ADR 0007: ficheros == endpoints (todas las combinaciones)
+	cd services/orchestrator && uv run pytest tests/test_equivalencia_capas.py -q
+
 rendimiento: ## Residuos out-of-sample (municipios contra pronóstico) → rendimiento_municipio
 	docker compose run --rm orchestrator uv run dagster asset materialize --select rendimiento -m territorio_pipelines.definitions
 
