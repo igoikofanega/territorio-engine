@@ -43,16 +43,23 @@ def _valores(engine: Engine, sql: str) -> list:
         return [r[0] for r in conn.execute(text(sql))]
 
 
-def _anio_max_en_ficheros(raiz, provs) -> int:
-    """El año más alto que aparece en cualquier fichero de valores con año."""
+def _anio_max_de_capa(raiz, provs, nombre: str) -> int:
+    """El año más alto de UNA capa en sus ficheros, sobre todas las provincias.
+
+    Por capa y no el máximo global: el máximo global lo aporta la capa más adelantada
+    —hoy `paro`, que llega a 2026— y taparía que el padrón cargase un año nuevo sin
+    regenerar, porque el fichero de paro no habría cambiado.
+    """
     import json
 
     mayor = 0
     for p in provs:
-        for f in (raiz / "valores" / p).glob("*.json"):
-            anios = json.loads(f.read_text(encoding="utf-8")).get("anios")
-            if anios:
-                mayor = max(mayor, max(anios))
+        f = raiz / "valores" / p / f"{nombre}.json"
+        if not f.is_file():
+            continue
+        anios = json.loads(f.read_text(encoding="utf-8")).get("anios")
+        if anios:
+            mayor = max(mayor, max(anios))
     return mayor
 
 
@@ -264,23 +271,33 @@ def capas_completas() -> AssetCheckResult:
         for c in CAPAS
         if not (DESTINO / "valores" / p / f"{c.nombre}.json").is_file()
     ]
-    anio_matriz = _uno(engine, "SELECT coalesce(max(anio), 0) FROM fact_municipio_anual")
-    anio_capa = _anio_max_en_ficheros(DESTINO, provs)
+    # Frescura CAPA A CAPA. Comparar el máximo global contra el de la matriz no sirve: hoy
+    # el 2026 de la matriz lo aporta `paro`, así que cargar el padrón de 2026 y olvidar
+    # `make capas` pasaría la comprobación mientras el mapa de población sirve 2025.
+    rancias = []
+    for capa in CAPAS:
+        if capa.anio is None or not capa.anio.parametro:
+            continue
+        filtro = f" WHERE {capa.anio.columna} IS NOT NULL" if capa.anio.columna else ""
+        sql = f"SELECT coalesce(max(anio), 0) FROM {capa.anio.tabla}{filtro}"  # noqa: S608
+        en_bd = _uno(engine, sql)
+        en_fichero = _anio_max_de_capa(DESTINO, provs, capa.nombre)
+        if en_fichero < en_bd:
+            rancias.append(f"{capa.nombre} ({en_fichero} < {en_bd})")
 
     problemas = []
     if faltan_geom:
         problemas.append(f"{len(faltan_geom)} provincias sin geometría")
     if faltan_val:
         problemas.append(f"{len(faltan_val)} ficheros de valores ausentes")
-    if anio_capa < anio_matriz:
-        problemas.append(f"rancias: la matriz llega a {anio_matriz} y las capas a {anio_capa}")
+    if rancias:
+        problemas.append(f"capas rancias, falta un `make capas`: {', '.join(rancias)}")
 
     return AssetCheckResult(
         passed=not problemas,
         severity=AssetCheckSeverity.ERROR,
-        description="; ".join(problemas)
-        or f"{len(provs)} provincias al día (último año {anio_capa})",
-        metadata={"provincias": len(provs), "anio_matriz": anio_matriz, "anio_capas": anio_capa},
+        description="; ".join(problemas) or f"{len(provs)} provincias al día, {len(CAPAS)} capas",
+        metadata={"provincias": len(provs), "capas": len(CAPAS), "rancias": len(rancias)},
     )
 
 

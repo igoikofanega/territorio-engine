@@ -178,11 +178,17 @@ neutralizó con un test antes de la comparación.
   casi tal cual) y asset `capas` en el grupo `modelo`.
 - Comprobación nueva `capas_completas`: existen los 54 + 1.188 ficheros y su año máximo
   coincide con el de la matriz — la misma lógica de frescura que `ficha_completa`.
-- `main.py` pierde los seis endpoints `/…/anios`; la API se queda en 9 rutas.
+- `main.py` pierde los seis endpoints `/…/anios`; la API se queda en 10 rutas
+  (medido en `openapi.json`, no estimado).
 - El frontend cachea la geometría por provincia y une al pintar. El botón de exportar no se
   toca: sigue serializando el `FeatureCollection` que ya construye en memoria.
-- `frontend/public/capas/` entra en `.gitignore`. Son ~31 MB en disco (~8 MB por el
-  cable, una vez comprimidos por el CDN), de los que 18 MB son las 54 geometrías.
+- `frontend/public/capas/` entra en `.gitignore`. Medido tras generarlos: **26 MB**, de
+  los que 12 MB son las 54 geometrías y 15 MB los 1.188 ficheros de valores. La estimación
+  previa de este ADR decía 31 MB y 18 MB de geometría.
+- **El servicio `frontend` los MONTA, no los hornea.** Su Dockerfile hace `COPY . .`, así
+  que sin el montaje quedarían congelados en el instante del build: `make capas` no
+  cambiaría lo que ve el navegador, y la imagen que publica el CI —construida desde un
+  checkout limpio, donde el directorio está en `.gitignore`— saldría con el mapa vacío.
 - Una pasada más en el pipeline. Barata: **solo una** de las ~76 consultas toca geometría;
   las demás seleccionan `cod_municipio` y un par de columnas.
 - Hay que ejecutar `make capas` igual que `make ficha`, y por el mismo motivo: sin él el

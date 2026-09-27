@@ -321,3 +321,58 @@ def test_el_anio_de_cada_capa_filtra_como_su_endpoint_de_anios():
         anio = CAPAS_POR_NOMBRE[nombre].anio
         assert anio is not None, nombre
         assert (anio.tabla, anio.columna) == (tabla, columna), nombre
+
+
+def test_el_fichero_dice_si_el_ANIO_lo_elige_el_cliente():
+    """`anios` con un solo elemento no significa "hay selector".
+
+    Tres capas —servicios, clima, indice— tienen año que elegía el SERVIDOR: su fichero
+    lleva uno, y su lista no está vacía. Decidir el selector por `anios.length > 0` le
+    pondría al usuario un desplegable de una sola opción inerte donde nunca hubo ninguno.
+    El fichero lo dice explícitamente en vez de dejarlo a un proxy que hoy funciona por
+    coincidencia.
+    """
+
+    def flag(nombre, anio):
+        capa = CAPAS_POR_NOMBRE[nombre]
+        filas = [{"cod_municipio": "31001", **{p: None for _, p in capa.campos}}]
+        return construir_valores(capa, {anio: filas})["31"]["elige_anio"]
+
+    assert flag("renta", 2023) is True, "renta tiene selector"
+    assert flag("clima", 2022) is False, "clima lo elegía el servidor"
+    assert flag("indice", 2022) is False, "indice lo elegía el servidor"
+    assert flag("servicios", 2025) is False, "servicios lo elegía el servidor"
+    assert flag("riesgo", None) is False, "riesgo no tiene año"
+
+
+def test_reconstruir_falla_claro_si_el_anio_no_esta_en_el_fichero():
+    """Los dos `reconstruir` —Python y TypeScript— tienen que fallar igual.
+
+    Divergían: Python lanzaba KeyError y TypeScript caía a `?? {}`, devolviendo un mapa
+    entero con todas las propiedades a null y etiquetado con un año que no existe. Un mapa
+    en blanco que parece un dato es peor que un error.
+    """
+    valores = {
+        "capa": "renta",
+        "prov": "31",
+        "props": ["renta"],
+        "elige_anio": True,
+        "anios": [2023],
+        "valores": {"2023": {"31001": [9284]}},
+    }
+    with pytest.raises(KeyError, match="2019"):
+        reconstruir(_GEOM, valores, 2019)
+
+
+def test_reconstruir_falla_claro_si_la_fila_tiene_menos_valores_que_props():
+    """Un fichero a medio escribir no debe pintarse como si tuviera huecos legítimos."""
+    valores = {
+        "capa": "riesgo",
+        "prov": "31",
+        "props": ["prob", "nivel"],
+        "elige_anio": False,
+        "anios": None,
+        "valores": {"31001": [0.0]},
+    }
+    with pytest.raises(ValueError):
+        reconstruir(_GEOM, valores, None)

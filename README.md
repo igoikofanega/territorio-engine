@@ -344,6 +344,10 @@ page nor the map layers on the fly, and there is no fallback:
 | `make ficha` | `/municipio/{cod}` returns **404 for all 8,217 municipalities** — the detail panel stops working |
 | `make capas` | `frontend/public/capas/` stays empty — **the map draws nothing** |
 
+The `frontend` service mounts that directory, so re-running `make capas` is enough:
+no rebuild needed. It is also in `.dockerignore`, so the 26 MB it holds never enter
+the image — which is why the layers must be generated wherever the stack runs.
+
 Nothing at startup warns you: the `ficha_completa` and `capas_completas` checks only run
 when you materialise those assets, which is precisely the step that would be missing.
 

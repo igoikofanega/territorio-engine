@@ -20,6 +20,9 @@ export type Valores = {
   capa: string;
   prov: string;
   props: string[];
+  /** Si el año lo elige el usuario. Tres capas (clima, indice, servicios) tienen UN año
+   *  que elegía el servidor: su lista no está vacía, pero nunca hubo desplegable. */
+  elige_anio: boolean;
   anios: number[] | null;
   valores: Record<string, unknown>;
 };
@@ -48,23 +51,38 @@ async function traer<T>(url: string, queEs: string): Promise<T> {
   return (await r.json()) as T;
 }
 
-export function cargarGeometria(prov: string): Promise<Geometria> {
-  let p = geoCache.get(prov);
+/** Cachea la promesa, pero la desaloja si acaba rechazada.
+ *
+ *  Sin el desalojo, un fallo de red transitorio envenena la clave para siempre: volver a
+ *  esa capa re-lanza el mismo rechazo sin reintentar, y la única salida es recargar.
+ */
+function cacheado<T>(cache: Map<string, Promise<T>>, clave: string, crear: () => Promise<T>) {
+  let p = cache.get(clave);
   if (!p) {
-    p = traer<Geometria>(`/capas/geometria/${prov}.json`, `la geometría de ${prov}`);
-    geoCache.set(prov, p);
+    p = crear().catch((e: unknown) => {
+      cache.delete(clave);
+      throw e;
+    });
+    cache.set(clave, p);
   }
   return p;
 }
 
+export function cargarGeometria(prov: string): Promise<Geometria> {
+  return cacheado(geoCache, prov, () =>
+    traer<Geometria>(`/capas/geometria/${prov}.json`, `la geometría de ${prov}`),
+  );
+}
+
 export function cargarValores(prov: string, capa: string): Promise<Valores> {
-  const clave = `${prov}/${capa}`;
-  let p = valCache.get(clave);
-  if (!p) {
-    p = traer<Valores>(`/capas/valores/${prov}/${capa}.json`, `la capa ${capa} de ${prov}`);
-    valCache.set(clave, p);
-  }
-  return p;
+  return cacheado(valCache, `${prov}/${capa}`, () =>
+    traer<Valores>(`/capas/valores/${prov}/${capa}.json`, `la capa ${capa} de ${prov}`),
+  );
+}
+
+/** Los años que el selector debe ofrecer: ninguno si no los elige el usuario. */
+export function aniosParaSelector(v: Valores): number[] {
+  return v.elige_anio ? (v.anios ?? []) : [];
 }
 
 /** El `FeatureCollection` que el endpoint devolvía. Espejo de `reconstruir` en Python. */
@@ -73,16 +91,30 @@ export function reconstruir(
   v: Valores,
   anio: number | null,
 ): FeatureCollection & { properties?: Record<string, unknown> } {
-  const tabla = (
-    v.anios !== null
-      ? ((v.valores as Record<string, Record<string, unknown[]>>)[String(anio)] ?? {})
-      : (v.valores as Record<string, unknown[]>)
-  ) as Record<string, unknown[]>;
+  let tabla: Record<string, unknown[]>;
+  if (v.anios !== null) {
+    const porAnio = v.valores as Record<string, Record<string, unknown[]>>;
+    // Sin esto caeríamos a `?? {}` y pintaríamos el mapa entero a null, etiquetado con un
+    // año que no existe. Espejo del KeyError de la versión Python.
+    if (!(String(anio) in porAnio)) {
+      throw new Error(`${v.capa}/${v.prov}: no hay datos del año ${anio}`);
+    }
+    tabla = porAnio[String(anio)];
+  } else {
+    tabla = v.valores as Record<string, unknown[]>;
+  }
 
   const fc: FeatureCollection & { properties?: Record<string, unknown> } = {
     type: "FeatureCollection",
     features: geom.municipios.map((m) => {
       const fila = tabla[m.cod];
+      // Una fila más corta que `props` es un fichero a medio escribir, no un hueco
+      // legítimo. Espejo del ValueError de `zip(..., strict=True)` en Python.
+      if (fila !== undefined && fila.length !== v.props.length) {
+        throw new Error(
+          `${v.capa}/${v.prov}: ${m.cod} tiene ${fila.length} valores y ${v.props.length} props`,
+        );
+      }
       const properties: Record<string, unknown> = { cod_municipio: m.cod, nombre: m.nombre };
       // `?? null` y no `fila[i]` a secas: `undefined` haría que JSON.stringify OMITIESE la
       // clave al exportar, y el endpoint la emitía como null.

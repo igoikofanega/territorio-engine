@@ -52,32 +52,53 @@ def anios_de(engine: Engine, capa: Capa) -> list[int | None]:
 
 
 def load_capas(destino: Path | None = None) -> dict[str, int | float]:
-    """Genera los ficheros de geometría y de valores. Devuelve el recuento."""
+    """Genera los ficheros de geometría y de valores. Devuelve el recuento.
+
+    **Se lee todo antes de escribir nada.** Escribir según se lee dejaría, si la base falla
+    en la capa 10 de 22, diez capas nuevas junto a doce viejas en disco: un mapa que mezcla
+    la población de este año con la renta del anterior, servido sin ninguna señal, porque
+    el asset falla y la comprobación `blocking` ni siquiera llega a correr. Leyendo primero,
+    un fallo de base no toca el disco, y la escritura entera es menos de un segundo.
+
+    Los 26 MB caben de sobra en memoria, y la alternativa —un directorio de paso y un
+    intercambio al final— cuesta más de lo que esta forma ya resuelve.
+    """
     from .db import engine
 
     raiz = destino or DESTINO
     with engine.connect() as conn:
-        geom_filas = [dict(m) for m in conn.execute(text(GEOM_SQL)).mappings()]
-    geometrias = construir_geometria(geom_filas)
-    bytes_escritos = sum(
-        escribir(raiz / "geometria" / f"{prov}.json", doc) for prov, doc in geometrias.items()
-    )
-
-    n_valores = 0
-    for capa in CAPAS:
-        por_anio: dict[int | None, list[dict]] = {}
-        with engine.connect() as conn:
+        geometrias = construir_geometria([dict(m) for m in conn.execute(text(GEOM_SQL)).mappings()])
+        valores: dict[str, dict[str, dict]] = {}
+        for capa in CAPAS:
+            por_anio: dict[int | None, list[dict]] = {}
             for anio in anios_de(engine, capa):
                 params = {"anio": anio} if anio is not None else {}
                 por_anio[anio] = [
                     dict(m) for m in conn.execute(text(capa.sql_valores()), params).mappings()
                 ]
-        for prov, doc in construir_valores(capa, por_anio).items():
-            bytes_escritos += escribir(raiz / "valores" / prov / f"{capa.nombre}.json", doc)
-            n_valores += 1
+            valores[capa.nombre] = construir_valores(capa, por_anio)
+
+    bytes_escritos = 0
+    esperados: set[Path] = set()
+    for prov, doc in geometrias.items():
+        ruta = raiz / "geometria" / f"{prov}.json"
+        bytes_escritos += escribir(ruta, doc)
+        esperados.add(ruta)
+    for nombre, por_prov in valores.items():
+        for prov, doc in por_prov.items():
+            ruta = raiz / "valores" / prov / f"{nombre}.json"
+            bytes_escritos += escribir(ruta, doc)
+            esperados.add(ruta)
+
+    # Una capa retirada de CAPAS o renombrada dejaría su .json servido para siempre:
+    # `capas_completas` comprueba presencia, nunca ausencia.
+    huerfanos = [f for f in raiz.rglob("*.json") if f not in esperados]
+    for f in huerfanos:
+        f.unlink()
 
     return {
         "geometrias": len(geometrias),
-        "valores": n_valores,
+        "valores": sum(len(v) for v in valores.values()),
+        "huerfanos_borrados": len(huerfanos),
         "mb": round(bytes_escritos / 1_000_000, 1),
     }

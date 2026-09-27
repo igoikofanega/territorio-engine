@@ -428,6 +428,9 @@ def construir_valores(capa: Capa, por_anio: dict[int | None, list[dict]]) -> dic
                     "capa": capa.nombre,
                     "prov": prov,
                     "props": props,
+                    # `anios` no basta para decidir si hay selector: tres capas tienen un
+                    # año que elegía el servidor, y una lista de uno no es una elección.
+                    "elige_anio": con_anio and capa.anio is not None and capa.anio.parametro,
                     "anios": [] if con_anio else None,
                     "valores": {},
                 },
@@ -450,7 +453,12 @@ def reconstruir(geom: dict, valores: dict, anio: int | None) -> dict:
     divergen, el mapa enseñará algo que ningún test vio.**
     """
     props = valores["props"]
-    tabla = valores["valores"][str(anio)] if valores["anios"] is not None else valores["valores"]
+    if valores["anios"] is not None:
+        if str(anio) not in valores["valores"]:
+            raise KeyError(f"{valores['capa']}/{valores['prov']}: no hay datos del año {anio}")
+        tabla = valores["valores"][str(anio)]
+    else:
+        tabla = valores["valores"]
     fc: dict = {
         "type": "FeatureCollection",
         "features": [

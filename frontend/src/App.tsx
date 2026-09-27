@@ -3,6 +3,7 @@ import "leaflet/dist/leaflet.css";
 import type { Feature, FeatureCollection, GeoJsonProperties } from "geojson";
 
 import {
+  aniosParaSelector,
   cargarGeometria,
   cargarValores,
   type Geometria,
@@ -134,7 +135,7 @@ export default function App() {
         if (!vigente) return;
         setGeometria(g);
         setValores(v);
-        setAnios(v.anios ?? []);
+        setAnios(aniosParaSelector(v));
         setAnioSel(v.anios?.[0] ?? null);
       })
       .catch((e: Error) => vigente && setError(e.message))

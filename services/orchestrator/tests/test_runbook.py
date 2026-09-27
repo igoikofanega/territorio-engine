@@ -50,3 +50,27 @@ def test_el_recuento_de_revisiones_esta_al_dia():
     assert f"{reales} Alembic revisions" in _README.read_text(encoding="utf-8"), (
         f"el README no dice '{reales} Alembic revisions'"
     )
+
+
+def _compose() -> str:
+    return (_README.parent / "docker-compose.yml").read_text(encoding="utf-8")
+
+
+def test_el_frontend_monta_las_capas_en_vez_de_hornearlas():
+    """Sin el montaje, `make capas` no cambia lo que el navegador ve.
+
+    El servicio `frontend` es `build:` sin volúmenes, y su Dockerfile hace `COPY . .`. Si
+    `public/capas` entra en la imagen, queda congelado en el instante del build: ejecutar
+    `make capas` después no actualiza nada, y la imagen que publica el CI —que se construye
+    desde un checkout limpio, donde `public/capas` está en .gitignore— sale **sin capas**,
+    con el mapa en blanco.
+    """
+    assert "./frontend/public/capas:/app/public/capas" in _compose(), (
+        "el servicio frontend tiene que montar las capas, no hornearlas"
+    )
+
+
+def test_las_capas_no_entran_en_el_contexto_de_build_del_frontend():
+    """26 MB generados no tienen por qué viajar al demonio de Docker en cada build."""
+    ignorados = (_README.parent / "frontend" / ".dockerignore").read_text(encoding="utf-8")
+    assert "public/capas" in ignorados

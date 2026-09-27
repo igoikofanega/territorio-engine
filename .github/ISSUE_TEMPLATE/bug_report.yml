@@ -33,7 +33,7 @@ body:
       placeholder: |
         1. make up
         2. make migrate && make ingest-municipios
-        3. curl 'http://localhost:8000/renta.geojson?prov=31'
+        3. curl 'http://localhost:8000/municipio/31201'
         4. Devuelve 500
     validations:
       required: true

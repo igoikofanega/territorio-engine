@@ -90,6 +90,12 @@ services:
       # Mapa base. Vacías = OpenStreetMap, que no pide clave. Ver .env.example.
       VITE_TILES_URL: ${VITE_TILES_URL:-}
       VITE_TILES_ATTR: ${VITE_TILES_ATTR:-}
+    volumes:
+      # Las capas del mapa (ADR 0007) se MONTAN, no se hornean. Si entrasen en la imagen
+      # quedarían congeladas en el instante del build: `make capas` no cambiaría nada de
+      # lo que ve el navegador, y la imagen que publica el CI —construida desde un
+      # checkout limpio, donde public/capas está en .gitignore— saldría con el mapa vacío.
+      - ./frontend/public/capas:/app/public/capas
     ports:
       - "${FRONTEND_PORT:-5173}:5173"
     depends_on:
