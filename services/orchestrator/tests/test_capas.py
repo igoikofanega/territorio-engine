@@ -10,7 +10,15 @@ from __future__ import annotations
 
 import pytest
 
-from territorio_pipelines.capas import CAPAS, CAPAS_POR_NOMBRE, Capa
+from territorio_pipelines.capas import (
+    CAPAS,
+    CAPAS_POR_NOMBRE,
+    Capa,
+    construir_geometria,
+    construir_valores,
+    reconstruir,
+    reconstruir_municipios,
+)
 
 
 def test_nombres_unicos():
@@ -83,3 +91,207 @@ def test_sql_de_valores_no_filtra_por_provincia(capa: Capa):
     Filtrar por provincia en SQL serían 54 consultas por capa y año en vez de una.
     """
     assert ":prov" not in capa.sql_valores()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Ensamblado: de filas de la base a los ficheros que sirve el mapa.
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def _fila(cod, nombre="Pueblo", prov=None, geom=None):
+    return {
+        "cod_municipio": cod,
+        "nombre": nombre,
+        "cod_provincia": prov or cod[:2],
+        "geom": geom or {"type": "MultiPolygon", "coordinates": []},
+    }
+
+
+def test_la_geometria_sale_ordenada_por_codigo():
+    """El endpoint ordenaba por `ORDER BY d.cod_municipio`; el fichero también.
+
+    Es la predicción registrada del ADR 0007. El orden es observable: es el que Leaflet usa
+    para apilar los polígonos, así que dos ficheros con los mismos municipios en distinto
+    orden NO son equivalentes.
+    """
+    geom = construir_geometria([_fila("31201"), _fila("31001"), _fila("31100")])
+    assert [m["cod"] for m in geom["31"]["municipios"]] == ["31001", "31100", "31201"]
+
+
+def test_la_geometria_se_parte_por_provincia():
+    geom = construir_geometria([_fila("31001"), _fila("01059"), _fila("31002")])
+    assert sorted(geom) == ["01", "31"]
+    assert len(geom["31"]["municipios"]) == 2
+    assert geom["01"]["prov"] == "01"
+
+
+def test_valores_conserva_todos_los_campos_de_la_capa():
+    """16 de las 22 capas tienen más de un campo; `clima` tiene siete.
+
+    Un valor escalar por municipio perdería todos menos uno. Por eso el fichero lleva
+    `props` con el orden y una lista por municipio.
+    """
+    capa = CAPAS_POR_NOMBRE["clima"]
+    filas = [
+        {
+            "cod_municipio": "31001",
+            "temp": 12.1,
+            "precip": 800.0,
+            "temp_max_media": 18.0,
+            "temp_min_media": 6.0,
+            "temp_min_abs": -5.0,
+            "dias_despejados": 60.0,
+            "humedad_media": 70.0,
+        }
+    ]
+    out = construir_valores(capa, {2024: filas})
+    assert out["31"]["props"] == [
+        "temp",
+        "precip",
+        "temp_max_media",
+        "temp_min_media",
+        "temp_min_abs",
+        "dias_despejados",
+        "humedad_media",
+    ]
+    assert out["31"]["valores"]["2024"]["31001"] == [12.1, 800.0, 18.0, 6.0, -5.0, 60.0, 70.0]
+
+
+def test_hay_tres_categorias_de_anio_y_no_dos():
+    """El año lo elige el cliente, lo elige el servidor, o no hay año.
+
+    La categoría de en medio —`servicios`, `clima`, `indice`— es la que se pasa por alto:
+    el endpoint les ponía `max(anio)` por su cuenta y emitía `properties: {"anio": N}`
+    igualmente. Su fichero lleva UN año, no todos: servir todos cambiaría lo que el
+    endpoint hacía, y ofrecer un selector que nunca existió.
+    """
+    elige_cliente = {c.nombre for c in CAPAS if c.anio is not None and c.anio.parametro}
+    elige_servidor = {c.nombre for c in CAPAS if c.anio is not None and not c.anio.parametro}
+    sin_anio = {c.nombre for c in CAPAS if c.anio is None}
+    assert elige_cliente == {
+        "coropleta",
+        "renta",
+        "alquiler",
+        "paro",
+        "extranjeros",
+        "envejecimiento",
+    }
+    assert elige_servidor == {"servicios", "clima", "indice"}
+    assert len(sin_anio) == 13
+
+
+def test_un_municipio_sin_dato_conserva_sus_nulls():
+    """Medido: /fibra.geojson?prov=54 devuelve 5 features con pct_fibra=None.
+
+    No una lista vacía, y no `properties` sin la clave. El frontend distingue "no hay dato"
+    de "no hay municipio", y fundirlos enseñaría un mapa en blanco como si el territorio no
+    existiera.
+    """
+    capa = CAPAS_POR_NOMBRE["fibra"]
+    filas = [{"cod_municipio": "54001", "pct_fibra": None, "pct_100mbps": None, "pct_5g": None}]
+    out = construir_valores(capa, {None: filas})
+    assert out["54"]["valores"]["54001"] == [None, None, None]
+
+
+def test_una_capa_con_anio_agrupa_sus_anios_de_mas_reciente_a_mas_antiguo():
+    capa = CAPAS_POR_NOMBRE["renta"]
+    out = construir_valores(
+        capa,
+        {
+            2022: [{"cod_municipio": "31001", "renta": 9012}],
+            2023: [{"cod_municipio": "31001", "renta": 9284}],
+        },
+    )
+    assert out["31"]["anios"] == [2023, 2022]
+    assert out["31"]["valores"]["2023"]["31001"] == [9284]
+
+
+_GEOM = {
+    "prov": "31",
+    "municipios": [
+        {
+            "cod": "31001",
+            "nombre": "Abáigar",
+            "geometry": {"type": "MultiPolygon", "coordinates": []},
+        },
+        {
+            "cod": "31002",
+            "nombre": "Abárzuza",
+            "geometry": {"type": "MultiPolygon", "coordinates": []},
+        },
+    ],
+}
+
+
+def test_reconstruir_reproduce_el_featurecollection_del_endpoint():
+    valores = {
+        "capa": "renta",
+        "prov": "31",
+        "props": ["renta"],
+        "anios": [2023],
+        "valores": {"2023": {"31001": [9284], "31002": [8100]}},
+    }
+    fc = reconstruir(_GEOM, valores, 2023)
+    assert fc["type"] == "FeatureCollection"
+    assert fc["properties"] == {"anio": 2023}
+    assert fc["features"][0] == {
+        "type": "Feature",
+        "properties": {"cod_municipio": "31001", "nombre": "Abáigar", "renta": 9284},
+        "geometry": {"type": "MultiPolygon", "coordinates": []},
+    }
+
+
+def test_una_capa_sin_anio_no_lleva_properties_de_primer_nivel():
+    """El endpoint solo emitía `properties` con año o en lisa.
+
+    Añadirla siempre —aunque fuese null— rompería la igualdad exacta.
+    """
+    valores = {
+        "capa": "riesgo",
+        "prov": "31",
+        "props": ["prob", "nivel"],
+        "anios": None,
+        "valores": {"31001": [0.0, "verde"], "31002": [0.1, "verde"]},
+    }
+    assert "properties" not in reconstruir(_GEOM, valores, None)
+
+
+def test_lisa_lleva_la_variable_en_properties():
+    valores = {
+        "capa": "lisa-renta",
+        "prov": "31",
+        "props": ["valor", "categoria", "p"],
+        "anios": None,
+        "valores": {"31001": [1.2, "HH", 0.01]},
+    }
+    assert reconstruir(_GEOM, valores, None)["properties"] == {"variable": "renta"}
+
+
+def test_un_municipio_sin_fila_de_valores_sale_con_las_props_a_null():
+    """La geometría manda: si el municipio existe, el feature existe.
+
+    El endpoint hacía LEFT JOIN desde dim_municipio, así que un municipio sin fila en la
+    tabla de datos salía igualmente, con sus propiedades a null.
+    """
+    valores = {
+        "capa": "riesgo",
+        "prov": "31",
+        "props": ["prob", "nivel"],
+        "anios": None,
+        "valores": {"31001": [0.0, "verde"]},
+    }
+    fc = reconstruir(_GEOM, valores, None)
+    assert len(fc["features"]) == 2
+    assert fc["features"][1]["properties"] == {
+        "cod_municipio": "31002",
+        "nombre": "Abárzuza",
+        "prob": None,
+        "nivel": None,
+    }
+
+
+def test_la_capa_base_es_la_geometria_sin_mas():
+    """`municipios.geojson` no tiene fichero de valores: se sirve desde la geometría."""
+    fc = reconstruir_municipios(_GEOM)
+    assert "properties" not in fc
+    assert fc["features"][0]["properties"] == {"cod_municipio": "31001", "nombre": "Abáigar"}

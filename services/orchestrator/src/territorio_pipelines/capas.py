@@ -14,6 +14,7 @@ aquí, el frontend la consume añadiendo su entrada allí.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 #: La ÚNICA consulta que toca geometría. La tolerancia de 0.001 grados es lo que hace que
@@ -380,3 +381,109 @@ CAPAS = (
 assert len({c.nombre for c in CAPAS}) == len(CAPAS), "hay nombres duplicados en CAPAS"
 
 CAPAS_POR_NOMBRE: dict[str, Capa] = {c.nombre: c for c in CAPAS}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Ensamblado. Funciones puras: reciben filas, devuelven diccionarios, no tocan la base.
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def construir_geometria(filas: Iterable[dict]) -> dict[str, dict]:
+    """Código de provincia → fichero de geometría, ordenado por `cod_municipio`.
+
+    El orden no es cosmético: es el que el endpoint producía con su `ORDER BY` y el que
+    Leaflet usa para apilar los polígonos. Dos ficheros con los mismos municipios en
+    distinto orden no son equivalentes.
+    """
+    por_prov: dict[str, list[dict]] = {}
+    for f in sorted(filas, key=lambda r: r["cod_municipio"]):
+        por_prov.setdefault(f["cod_provincia"], []).append(
+            {"cod": f["cod_municipio"], "nombre": f["nombre"], "geometry": f["geom"]}
+        )
+    return {prov: {"prov": prov, "municipios": ms} for prov, ms in por_prov.items()}
+
+
+def construir_valores(capa: Capa, por_anio: dict[int | None, list[dict]]) -> dict[str, dict]:
+    """Código de provincia → fichero de valores de esta capa.
+
+    `por_anio` trae una sola clave `None` para las capas sin año. El discriminante en el
+    fichero es `anios: null`, no una clave mágica.
+
+    Los valores van como listas y no como objetos porque `props` ya da el orden una vez:
+    con objetos, el nombre de cada campo se repetiría por municipio y año, y en `coropleta`
+    de una provincia grande son 272 × 11 repeticiones.
+    """
+    props = [prop for _, prop in capa.campos]
+    con_anio = capa.anio is not None
+    por_prov: dict[str, dict] = {}
+    for anio, filas in por_anio.items():
+        for f in filas:
+            prov = f["cod_municipio"][:2]
+            fichero = por_prov.setdefault(
+                prov,
+                {
+                    "capa": capa.nombre,
+                    "prov": prov,
+                    "props": props,
+                    "anios": [] if con_anio else None,
+                    "valores": {},
+                },
+            )
+            destino = (
+                fichero["valores"].setdefault(str(anio), {}) if con_anio else fichero["valores"]
+            )
+            destino[f["cod_municipio"]] = [f[p] for p in props]
+    if con_anio:
+        for fichero in por_prov.values():
+            fichero["anios"] = sorted((int(a) for a in fichero["valores"]), reverse=True)
+    return por_prov
+
+
+def reconstruir(geom: dict, valores: dict, anio: int | None) -> dict:
+    """El `FeatureCollection` tal como lo devolvía el endpoint. Espejo de `_coleccion`.
+
+    Tiene dos consumidores: el test de equivalencia, que la compara contra el endpoint en
+    vivo, y `frontend/src/capas.ts`, que hace lo mismo en TypeScript. **Si las dos versiones
+    divergen, el mapa enseñará algo que ningún test vio.**
+    """
+    props = valores["props"]
+    tabla = valores["valores"][str(anio)] if valores["anios"] is not None else valores["valores"]
+    fc: dict = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {
+                    "cod_municipio": m["cod"],
+                    "nombre": m["nombre"],
+                    **dict(zip(props, tabla.get(m["cod"], [None] * len(props)), strict=True)),
+                },
+                "geometry": m["geometry"],
+            }
+            for m in geom["municipios"]
+        ],
+    }
+    if valores["anios"] is not None:
+        fc["properties"] = {"anio": anio}
+    elif valores["capa"].startswith("lisa-"):
+        fc["properties"] = {"variable": valores["capa"].removeprefix("lisa-")}
+    return fc
+
+
+def reconstruir_municipios(geom: dict) -> dict:
+    """La capa base: solo geometría y nombre. Espejo de `municipios_geojson`.
+
+    No pasa por `reconstruir` porque no tiene fichero de valores: `municipios.geojson` ya
+    era exactamente el contenido del fichero de geometría.
+    """
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"cod_municipio": m["cod"], "nombre": m["nombre"]},
+                "geometry": m["geometry"],
+            }
+            for m in geom["municipios"]
+        ],
+    }
