@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { etiquetasRango } from "./leyenda";
 
-// Misma forma que la escala real "cambio a 2028" (escalas.ts::FUT_BUCKETS): 6 cortes,
-// asimétricos, con positivos y negativos. No se importa la constante privada de
-// escalas.ts a propósito: esto prueba la lógica de rangos en sí, no un dato concreto.
+// Seis cortes asimétricos, con positivos y negativos: la misma FORMA que una escala
+// divergente real, no sus valores. No se importa FUT_BUCKETS a propósito —esto prueba
+// la lógica de rangos, que es independiente del número de clases y de la paleta— y por
+// eso el fixture sobrevivió intacto al repintado de las rampas.
 const CAMBIO_POBLACION: [number, string][] = [
   [20, "#08519c"], [5, "#3182bd"], [0, "#6baed6"], [-10, "#fc8d59"], [-20, "#d7301f"], [-100, "#990000"],
 ];

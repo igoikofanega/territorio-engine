@@ -1,98 +1,91 @@
 ---
-name: Sovereign Analytics
+name: Navarra foral
 colors:
-  surface: '#f7f9fb'
-  surface-dim: '#d8dadc'
-  surface-bright: '#f7f9fb'
-  surface-container-lowest: '#ffffff'
-  surface-container-low: '#f2f4f6'
-  surface-container: '#eceef0'
-  surface-container-high: '#e6e8ea'
-  surface-container-highest: '#e0e3e5'
-  on-surface: '#191c1e'
-  on-surface-variant: '#424656'
-  inverse-surface: '#2d3133'
-  inverse-on-surface: '#eff1f3'
-  outline: '#727687'
-  outline-variant: '#c2c6d8'
-  surface-tint: '#0054d6'
-  primary: '#0050cb'
-  on-primary: '#ffffff'
-  primary-container: '#0066ff'
-  on-primary-container: '#f8f7ff'
-  inverse-primary: '#b3c5ff'
-  secondary: '#565e74'
-  on-secondary: '#ffffff'
-  secondary-container: '#dae2fd'
-  on-secondary-container: '#5c647a'
-  tertiary: '#4b5a70'
-  on-tertiary: '#ffffff'
-  tertiary-container: '#63738a'
-  on-tertiary-container: '#f6f8ff'
-  error: '#ba1a1a'
-  on-error: '#ffffff'
-  error-container: '#ffdad6'
-  on-error-container: '#93000a'
-  primary-fixed: '#dae1ff'
-  primary-fixed-dim: '#b3c5ff'
-  on-primary-fixed: '#001849'
-  on-primary-fixed-variant: '#003fa4'
-  secondary-fixed: '#dae2fd'
-  secondary-fixed-dim: '#bec6e0'
-  on-secondary-fixed: '#131b2e'
-  on-secondary-fixed-variant: '#3f465c'
-  tertiary-fixed: '#d3e4fe'
-  tertiary-fixed-dim: '#b7c8e1'
-  on-tertiary-fixed: '#0b1c30'
-  on-tertiary-fixed-variant: '#38485d'
-  background: '#f7f9fb'
-  on-background: '#191c1e'
-  surface-variant: '#e0e3e5'
+  # ── tinta · el armazón ──────────────────────────────────────────────────
+  ink: '#16110f'
+  ink-1: '#1c1614'
+  ink-2: '#241d1a'
+  ink-3: '#302722'
+  line: '#352c27'
+  text: '#f4efe8'
+  text-2: '#a89e93'
+  text-3: '#6b6058'
+  # ── marca · la bandera ──────────────────────────────────────────────────
+  carmin: '#a6132b'
+  carmin-claro: '#c4182f'
+  oro: '#c8952a'
+  oro-claro: '#e5b455'
+  esmeralda: '#1e7a55'
+  esmeralda-claro: '#4e9c74'
+  rojo-dato: '#cd6151'
+  # ── papel · el mapa ─────────────────────────────────────────────────────
+  papel: '#f5f1ea'
+  papel-2: '#eae3d8'
+  papel-line: '#d8cfc0'
+  papel-text: '#221b18'
+  sin-dato: '#dcd5c8'
 typography:
-  headline-xl:
-    fontFamily: Hanken Grotesk
-    fontSize: 36px
-    fontWeight: '700'
-    lineHeight: 44px
-    letterSpacing: -0.02em
+  display-xl:
+    fontFamily: Instrument Serif
+    fontSize: 40px
+    fontWeight: '400'
+    lineHeight: 41px
+  display-lg:
+    fontFamily: Instrument Serif
+    fontSize: 30px
+    fontWeight: '400'
+    lineHeight: 31px
   headline-lg:
-    fontFamily: Hanken Grotesk
-    fontSize: 24px
-    fontWeight: '600'
-    lineHeight: 32px
+    fontFamily: Archivo
+    fontSize: 22px
+    fontWeight: '700'
+    lineHeight: 25px
     letterSpacing: -0.01em
   headline-sm:
-    fontFamily: Hanken Grotesk
-    fontSize: 18px
-    fontWeight: '600'
-    lineHeight: 24px
-  body-md:
-    fontFamily: Hanken Grotesk
-    fontSize: 16px
-    fontWeight: '400'
-    lineHeight: 24px
-  body-sm:
-    fontFamily: Hanken Grotesk
+    fontFamily: Archivo
     fontSize: 14px
-    fontWeight: '400'
-    lineHeight: 20px
-  label-caps:
-    fontFamily: Geist
-    fontSize: 12px
     fontWeight: '600'
-    lineHeight: 16px
-    letterSpacing: 0.05em
-  mono-data:
-    fontFamily: Geist
+    lineHeight: 20px
+  body-md:
+    fontFamily: Archivo
     fontSize: 13px
+    fontWeight: '400'
+    lineHeight: 19px
+  body-sm:
+    fontFamily: Archivo
+    fontSize: 12px
+    fontWeight: '400'
+    lineHeight: 17px
+  label-caps:
+    fontFamily: Geist Mono
+    fontSize: 10px
     fontWeight: '500'
+    lineHeight: 14px
+    letterSpacing: 0.12em
+  mono-data:
+    fontFamily: Geist Mono
+    fontSize: 24px
+    fontWeight: '600'
+    lineHeight: 29px
+  mono-sm:
+    fontFamily: Geist Mono
+    fontSize: 13px
+    fontWeight: '400'
     lineHeight: 18px
+ramps:
+  # Las cinco rampas del mapa. Valores canónicos en frontend/src/escalas.ts;
+  # todas medidas contra el papel (#f5f1ea), no contra blanco.
+  tierra: ['#4f1b00', '#6a2801', '#863605', '#9f481a', '#b65d31', '#ca744b', '#dc8c68']
+  esmeralda: ['#013820', '#044c2e', '#00633b', '#19784d', '#348d60', '#51a176', '#6fb58d']
+  divergente-5: ['#004d8f', '#448bcb', '#afaaa3', '#cd6151', '#831b16']
+  divergente-6: ['#003968', '#226fb3', '#60aaf3', '#ef8070', '#ae4539', '#6f0000']
+  semaforo: ['#1e7a55', '#c8952a', '#a6132b']
+  categorica: ['#fc8680', '#804e03', '#979c35', '#006338', '#2ac1c8', '#0271b1', '#9b92e5', '#88427f']
 rounded:
-  sm: 0.25rem
+  sm: 0.4375rem
   DEFAULT: 0.5rem
   md: 0.75rem
   lg: 1rem
-  xl: 1.5rem
   full: 9999px
 spacing:
   base: 4px
@@ -106,82 +99,196 @@ spacing:
   margin-desktop: 32px
 ---
 
-## Brand & Style
+## Marca y carácter
 
-The design system is built for high-performance SaaS environments, emphasizing precision, clarity, and authority. It adopts a **Corporate / Modern** aesthetic, drawing inspiration from industry leaders like Stripe and Vercel. 
+Esto es un motor de datos sobre Navarra, y hasta ahora no lo decía. El sistema
+anterior —«Sovereign Analytics», azul eléctrico `#0050cb`, Hanken Grotesk— era un
+panel SaaS correcto y anónimo: podía haber sido de cualquier producto de cualquier
+sector. El rediseño cambia eso por una identidad que viene de un sitio concreto:
+la bandera de Navarra. Carmín del campo, oro de las cadenas, esmeralda del centro.
 
-The brand personality is professional yet innovative, prioritizing information density without sacrificing legibility. The interface should feel "engineered"—every pixel has a purpose. We utilize generous whitespace to frame complex data visualizations, ensuring the user remains focused on insights rather than the interface itself. The emotional response should be one of confidence, reliability, and technological sophistication.
+El tono no es corporativo sino editorial. Una interfaz de datos que se permite una
+sola voz con carácter —el nombre del municipio en serif— y mantiene todo lo demás
+disciplinado y denso.
 
-## Colors
+## Color
 
-The palette is centered on a high-contrast foundation to ensure peak readability for data-heavy dashboards.
+El sistema tiene **tres superficies que no se pisan**, y ésa es la decisión de la
+que cuelga todo lo demás:
 
-- **Primary (Electric Blue):** Used strictly for action states, primary buttons, and critical data highlights. It is the "thread" that guides the user through the workflow.
-- **Secondary (Deep Charcoal):** Reserved for primary headings and core navigation elements to provide a strong visual anchor.
-- **Tertiary (Slate):** Used for body text, secondary labels, and icons to maintain a hierarchy that doesn't overwhelm the eye.
-- **Neutral (Ghost White/Slate):** A range of greys used for backgrounds and subtle borders to create "zones" within the dashboard without using heavy lines.
+- **Tinta** (`ink`…`ink-3`) — el armazón: barra superior, sidebar, ficha, tarjetas.
+- **Papel** (`papel`) — el mapa, y sólo el mapa. Es la única superficie clara de la
+  aplicación, deliberadamente. El mapa es el documento; el resto es el aparato que
+  lo rodea.
+- **Marca** (`carmin`, `oro`, `esmeralda`) — nunca como fondo de superficie: sólo
+  acciones y estados.
 
-For geographic heatmaps, use a progressive scale of the Primary Blue or a diverging Emerald-to-Amber scale for demographic performance metrics.
+### La regla del rojo
 
-## Typography
+El carmín de la bandera choca con el rojo que ya significa «riesgo» en los datos.
+Se resuelve por contexto, no renunciando a ninguno de los dos:
 
-This design system utilizes **Hanken Grotesk** for its clean, geometric construction and high legibility in corporate settings. It provides the "professional" weight required for a SaaS product. 
+- **carmín saturado** (`#a6132b`) → sólo sobre tinta, sólo acciones;
+- **rojo tierra desaturado** (`rojo-dato`, y los pasos cálidos de las rampas) →
+  sólo sobre papel, sólo datos.
 
-For technical data, coordinates, and metric values, we utilize **Geist**—a monospaced-leaning font that ensures numerical columns align perfectly and technical strings are easily parsable.
+Como los contextos no se cruzan nunca, «rojo» no es ambiguo en ningún punto de la
+interfaz. El corolario está en la ficha: un delta negativo es un dato, no una
+acción, así que va en `rojo-dato` aunque esté sobre tinta.
 
-- **Headlines:** Use tight letter-spacing for large displays to create a sophisticated, editorial look.
-- **Body:** Standardized on a 14px/16px base to allow for high information density.
-- **Labels:** Uppercase labels in Geist should be used for table headers and overlines.
+### Carmín es acción, oro es estado
 
-## Layout & Spacing
+Dos colores de marca, dos trabajos que no se solapan. El carmín rellena botones
+primarios; el oro marca lo activo: capa seleccionada, pestaña actual, anillo de
+foco, municipio elegido en el mapa. Antes ambas cosas eran el mismo azul, y la
+interfaz no distinguía «esto puedes pulsarlo» de «esto está pulsado».
 
-The system employs a **Fluid Grid** model with fixed-width sidebars for navigation and analytics controls.
+### Las rampas del mapa
 
-- **Dashboard Layout:** A 12-column grid is used for the main content area. On desktop, the sidebar is fixed at 280px.
-- **Rhythm:** We use a 4px baseline shift. All components should have padding and margins that are multiples of 4 (4, 8, 12, 16, 24, 32, 40).
-- **Responsive Behavior:** 
-  - **Desktop (1440px+):** 3-column widget layout for metrics.
-  - **Tablet (768px - 1024px):** Sidebar collapses into a hamburger menu; 2-column widget layout.
-  - **Mobile (<768px):** Single column stack with 16px horizontal margins.
+De veinte rampas sueltas de ColorBrewer a cinco sistémicas. El coste de las veinte
+no era estético: era que «oscuro» no significaba lo mismo en dos capas seguidas, y
+el lector no podía transferir nada de una a la siguiente.
 
-## Elevation & Depth
+| Rampa | Trabajo | Capas |
+|---|---|---|
+| **Tierra** | magnitud, oscuro = más | población, envejecimiento, aire, alquiler, paro, aislamiento, días de sol, cuánta duda |
+| **Esmeralda** | magnitud donde más es mejor | renta, índice, servicios, fibra, extranjeros |
+| **Divergente** (azul ↔ carmín) | cambio con signo | predicción, futuro, cohorte, contra pronóstico, clima, frío, LISA, motor demográfico, inflexión |
+| **Semáforo** | estado | riesgo de despoblación |
+| **Categórica** | identidad sin orden | arquetipos |
 
-To maintain a sleek, modern feel, this design system avoids heavy drop shadows. Instead, it uses **Tonal Layers** and **Refined Border Treatments**.
+Los umbrales de cada capa no cambiaron: son los mismos números, repintados.
 
-- **Level 0 (Background):** The base canvas uses the Neutral color (`#F8FAFC`).
-- **Level 1 (Cards/Panels):** Pure white background with a 1px border in `#E2E8F0`. 
-- **Level 2 (Dropdowns/Modals):** Subtle ambient shadow (0px 4px 12px rgba(15, 23, 42, 0.08)) and a slightly darker border to separate the element from the panel layer.
-- **Interactive States:** On hover, cards may lift slightly with a subtle increase in shadow spread (0px 10px 20px rgba(15, 23, 42, 0.04)).
+### Lo que el color no puede hacer solo
 
-## Shapes
+Las cinco rampas están medidas con el validador de la skill `dataviz` **contra el
+papel** (`#f5f1ea`), no contra blanco. Tres consecuencias que son restricciones de
+diseño, no detalles de implementación:
 
-The shape language is "Rounded" to soften the industrial nature of the data. 
+1. **El extremo claro tiene que despegarse del papel.** Las rampas del mockup
+   original daban 1,05:1 contra el fondo del mapa: la clase más baja del coropleta
+   simplemente no existía. Ahora el suelo es 2:1 (tierra 2,33; esmeralda 2,15).
 
-- **Base Components:** Buttons and Input fields use an 8px (`0.5rem`) radius.
-- **Containers:** Dashboard widgets and main panels use a 16px (`1rem`) radius to create a distinct containerized look.
-- **Interactive Elements:** Small tags or chips use a pill-shape (full radius) to differentiate them from actionable buttons.
+2. **La divergente no puede ser esmeralda ↔ carmín**, por mucho que sea la
+   bandera. Medidos, esos dos polos caen a ΔE 4,7 en deuteranopia: «crece mucho» y
+   «cae mucho» son el mismo color. El polo positivo se queda en azul. Es el mismo
+   fallo que ya se corrigió una vez cambiando RdYlGn por RdBu, y la identidad no es
+   razón suficiente para reintroducirlo.
 
-## Components
+3. **Ocho categorías en un mapa no se distinguen sólo por color, y no hay paleta
+   que lo arregle.** En un coropleta cualquier municipio puede ser vecino de
+   cualquier otro, así que importan *todos* los pares, no los adyacentes en la
+   leyenda; con ocho colores el peor par cae a ΔE 4,6 en protanopia lo ordenes como
+   lo ordenes. Sólo las tres primeras ranuras aguantan. Por eso toda capa
+   categórica **nombra la categoría** en leyenda y tooltip, y las categorías más
+   frecuentes ocupan las primeras ranuras. Lo mismo vale para el semáforo de
+   riesgo: verde/rojo queda en ΔE 6,3, dentro de la banda que sólo es legal con
+   icono y etiqueta.
 
-### Buttons
-- **Primary:** Solid Electric Blue background, white text. No gradient. 
-- **Secondary:** White background, 1px Slate border, Slate text.
-- **Ghost:** No background or border, used for utility actions (e.g., "Export").
+### El rayado: lo que el modelo no sabe
 
-### Inputs & Selects
-- Use an 8px radius with a 1px Slate border. 
-- On focus: Border changes to Primary Blue with a 3px soft blue outer glow (halo).
-- Labels are always positioned above the input in `label-caps` typography.
+En la capa de predicción, el color dice cuánto cambia el modelo que va a cambiar un
+municipio. No puede decir además si el modelo se fía de ese número, y en Navarra no
+se fía en 207 de 272: su banda cruza el cero. Eso va en una **trama diagonal encima
+del color** —rayas del propio papel, que sobre el coropleta se leen como un hueco—
+para que las dos cosas se vean a la vez: qué predice y que no distingue el signo.
 
-### Data Chips
-- Small, 24px high indicators. 
-- Use semi-transparent backgrounds of the primary color (10% opacity) with high-contrast text for status indicators.
+Como cualquier codificación que no es color, la leyenda la nombra, y con su
+recuento: una trama sin número es una advertencia sin tamaño.
 
-### Cards (Dashboard Widgets)
-- White background, 16px rounded corners, 1px subtle border.
-- Include a 16px internal padding (inset).
-- Headers within cards should use a 1px bottom border to separate the title from the data visualization.
+## Tipografía
 
-### Map Controls
-- Floating glassmorphic controls (backdrop blur: 12px) with 50% white opacity.
-- Icons should be 20px stroke-based (2px weight) for a crisp appearance.
+Tres familias, tres trabajos, sin solapamiento:
+
+- **Instrument Serif** — display. Nombres de lugar y titulares. Es la única voz
+  editorial de una interfaz de datos, y es un recurso de identidad: reservada,
+  aparece poco y por eso pesa. Reserva: Georgia.
+- **Archivo** — interfaz. Etiquetas, cuerpo, botones. Grotesca con más carácter que
+  Inter y mejor color de página a 12-13 px, que es donde vive casi todo el texto.
+- **Geist Mono** — datos. Cifras tabulares, códigos INE y los rótulos en
+  versalitas (`label-caps`). Reserva: `ui-monospace`.
+
+La regla operativa: si es un número, va en mono; si es un nombre de sitio, va en
+serif; todo lo demás es Archivo.
+
+## Retícula y espacio
+
+Sidebar fija de 280 px, ficha de 440 px, mapa fluido entre las dos. Bajo el mapa,
+y solo del ancho del mapa, la línea de tiempo: 64 px. Ritmo de 4 px: todo padding y
+margen es múltiplo de 4.
+
+La ficha es una **columna**, no una capa encima. Es la diferencia entre poder leer
+la ficha de un municipio y poder verlo: pegada a la derecha y en `absolute`,
+aparecía justo sobre el que se acababa de pulsar.
+
+- **Escritorio (1440px+):** tres columnas de widgets en el resumen.
+- **Tableta (768-1024px):** la sidebar colapsa; dos columnas.
+- **Móvil (<768px):** una columna, márgenes de 16 px.
+- **Por debajo de 900 px** no hay sitio para 280 + 440 y mapa: ahí, y solo ahí, la
+  ficha vuelve a ser una capa encima del mapa.
+
+## Relieve
+
+Sobre tinta las sombras no se ven, así que el relieve no lo dan: lo da el **escalón
+de superficie** (`ink` → `ink-1` → `ink-2`) más un filete de 1 px en `line`.
+
+- **Nivel 0 (fondo):** `ink`.
+- **Nivel 1 (paneles, tarjetas):** `ink-1` con filete `line`.
+- **Nivel 2 (campos hundidos, inputs):** `ink-2`.
+- **Hover:** `ink-3`.
+- **Flotante de verdad** (modales, recomendador, y la ficha por debajo de 900 px):
+  ahí sí sombra, para separar lo que se superpone de lo que está encajado. La ficha
+  en columna no la lleva: está encajada, y le basta el filete.
+
+Los controles del mapa son la excepción: flotan sobre papel, así que llevan papel
+translúcido con desenfoque, no tinta. Abrir un agujero oscuro en mitad del mapa
+rompería la única superficie que tiene que leerse como documento.
+
+## Formas
+
+- **Botones y campos:** radio de 7-8 px.
+- **Paneles y tarjetas:** 11-16 px.
+- **Chips:** píldora completa, para distinguirlos de lo pulsable.
+
+## Componentes
+
+### Botones
+- **Primario:** carmín sólido, texto blanco. Sin degradado.
+- **Fantasma:** sin fondo, filete `line`, texto `text-2`; en hover sube a `text`.
+
+### Campos
+- Fondo `ink-2`, filete `line`, radio 7 px.
+- **Foco:** borde `oro` con halo de 3 px al 15 %. El foco es un estado, y los
+  estados son oro.
+
+### Fila de capa (sidebar)
+- Activa: fondo oro al 13 %, barra de 2 px en oro a la izquierda, icono en oro.
+- A la derecha, **cuatro marcas que son la cobertura real de la capa**. El alquiler
+  cubre 81 de 272 municipios; esconderlo era el error del panel anterior.
+
+### Tarjeta de dato
+- Fondo `ink-2`, rótulo en `label-caps`, valor en `mono-data`.
+- El delta lleva `esmeralda-claro` o `rojo-dato` (ver la regla del rojo), nunca el
+  carmín de marca.
+
+### Línea de tiempo
+- Vive pegada al borde inferior del mapa, del ancho del mapa. El tiempo es el
+  segundo eje del producto: en un `<select>` de la sidebar no se veía ni cuántos
+  años hay ni cuáles tienen dato.
+- Año activo en **oro** (es estado), y el botón de reproducir también, mientras dura.
+- Un año que se ha visitado y no tenía una sola fila se **atenúa** y lo dice con
+  palabras («sin publicar todavía»), pero sigue pulsable: el mapa es la única fuente
+  de cobertura que hay.
+
+### Leyenda
+- Vive sobre el mapa, así que es **papel sobre papel**: fondo `#fffdfa`, filete
+  `papel-line`, texto `papel-text`.
+- En capas categóricas y en el semáforo, cada fila lleva su etiqueta. El color
+  nunca va solo.
+
+### Mapa
+- Fondo `papel`. Filete entre municipios en `papel` a 0,6 px: con blanco, el trazo
+  se leía como una clase clarísima más y no como el hueco entre polígonos.
+- Municipio seleccionado: trazo `oro` a 2,6 px.
+- Sin dato en la capa activa: `sin-dato`, un beige apagado. Ni blanco (se
+  confundiría con el papel) ni gris frío (rompería la gama).

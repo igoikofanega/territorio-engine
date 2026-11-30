@@ -1,7 +1,7 @@
 import { GitCompareArrows, PanelLeftClose, Wand2 } from "lucide-react";
 
 import { ESCALAS, GRUPOS_MODOS } from "../escalas";
-import type { Modo, Pesos, Prov, Vista } from "../types";
+import type { Modo, Pesos, Prov } from "../types";
 import Buscador from "./Buscador";
 import PanelPesos from "./PanelPesos";
 import Seccion from "./Seccion";
@@ -22,16 +22,12 @@ export default function Sidebar({
   onProv,
   modo,
   onModo,
-  anios,
-  anioSel,
-  onAnio,
   pesos,
   onPesos,
   onSelectMunicipio,
   onColapsar,
   onRecomendador,
   onComparar,
-  vista,
   nMunicipios,
   error,
 }: {
@@ -40,16 +36,12 @@ export default function Sidebar({
   onProv: (p: string) => void;
   modo: Modo;
   onModo: (m: Modo) => void;
-  anios: number[];
-  anioSel: number | null;
-  onAnio: (a: number) => void;
   pesos: Pesos;
   onPesos: (p: Pesos) => void;
   onSelectMunicipio: (cod: string) => void;
   onColapsar: () => void;
   onRecomendador: () => void;
   onComparar: () => void;
-  vista: Vista;
   nMunicipios: number | null;
   error: string | null;
 }) {
@@ -83,18 +75,13 @@ export default function Sidebar({
           </button>
         </div>
 
-        <div style={{ display: "flex", gap: 8 }}>
-          <select className="input" value={prov} onChange={(e) => onProv(e.target.value)}>
-            {provincias.map((p) => (
-              <option key={p.cod} value={p.cod}>{p.nombre}</option>
-            ))}
-          </select>
-          {anios.length > 0 && vista === "mapa" && (
-            <select className="input" style={{ width: 92, flexShrink: 0 }} value={anioSel ?? ""} onChange={(e) => onAnio(Number(e.target.value))}>
-              {anios.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
-          )}
-        </div>
+        {/* Solo el ámbito. El año se fue a la línea de tiempo, bajo el mapa: es el
+            segundo eje del producto y aquí era un desplegable de 92 px. */}
+        <select className="input" value={prov} onChange={(e) => onProv(e.target.value)}>
+          {provincias.map((p) => (
+            <option key={p.cod} value={p.cod}>{p.nombre}</option>
+          ))}
+        </select>
       </div>
 
       <div className="sidebar-body">
@@ -124,7 +111,7 @@ export default function Sidebar({
 
         {modo === "indice" && <PanelPesos pesos={pesos} onChange={onPesos} />}
 
-        {error && <div style={{ color: "#b91c1c", fontSize: 12 }}>{error}</div>}
+        {error && <div style={{ color: "var(--carmin-claro)", fontSize: 12 }}>{error}</div>}
       </div>
 
       <div className="sidebar-pie">

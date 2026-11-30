@@ -94,7 +94,7 @@ export default function Comparar({ codA, codB, onClose }: { codA: string | null;
 
   return (
     <m.div
-      style={{ position: "absolute", inset: 0, zIndex: 1300, background: "rgba(15,23,42,.35)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}
+      style={{ position: "absolute", inset: 0, zIndex: 1300, background: "rgba(11,8,7,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

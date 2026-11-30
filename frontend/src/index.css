@@ -1,31 +1,72 @@
-/* Sistema de diseño "Sovereign Analytics" (Stripe/Vercel, corporativo-moderno).
-   Los componentes usan estas variables y clases; los estilos inline quedan solo para
+/* Sistema de diseño "Navarra foral". Tres superficies que no se pisan:
+   TINTA para el armazón (sidebar, ficha, barra), PAPEL para el mapa, y la MARCA
+   —carmín, oro, esmeralda de la bandera— sólo en acciones y estados.
+
+   La regla que resuelve el choque entre el rojo de la marca y el rojo de los datos:
+   el carmín saturado vive SÓLO sobre tinta y SÓLO en acciones; el rojo de los datos
+   es un rojo tierra desaturado que vive SÓLO sobre papel. Mismo origen, contextos
+   que no se cruzan, así que "rojo" nunca es ambiguo.
+
+   Los componentes usan estas variables y clases; los estilos inline quedan sólo para
    lo dinámico (colores de datos, anchos de barras). */
 
 :root {
-  /* superficies */
-  --bg: #f7f9fb; /* background / surface */
-  --panel: #ffffff; /* surface-container-lowest (cards, sidebar) */
-  --panel-alt: #f2f4f6; /* surface-container-low (inputs) */
-  --track: #e6e8ea; /* surface-container-high (barras de progreso) */
-  --border: #c2c6d8; /* outline-variant */
-  /* texto */
-  --text: #191c1e; /* on-surface */
-  --text-2: #424656; /* on-surface-variant */
-  /* acento (electric blue) */
-  --accent: #0050cb; /* primary */
-  --accent-hover: #003fa4; /* on-primary-fixed-variant */
-  --accent-soft: #e8eeff; /* tinte claro del primario */
-  --active-bg: #dae2fd; /* secondary-container (item de nav activo) */
-  --active-text: #3f465c; /* on-secondary-container */
+  /* ── tinta · el armazón ───────────────────────────────────────────── */
+  --ink: #16110f; /* fondo de la aplicación */
+  --ink-1: #1c1614; /* panel: sidebar, ficha, tarjetas */
+  --ink-2: #241d1a; /* campo: inputs, celdas hundidas */
+  --ink-3: #302722; /* hover */
+  --line: #352c27; /* filete */
+  --text: #f4efe8;
+  --text-2: #a89e93;
+  --text-3: #6b6058; /* apagado: notas al pie, unidades */
+
+  /* ── marca · la bandera ───────────────────────────────────────────── */
+  --carmin: #a6132b; /* acción */
+  --carmin-claro: #c4182f;
+  --oro: #c8952a; /* estado: activo, foco, selección */
+  --oro-claro: #e5b455;
+  --esmeralda: #1e7a55; /* positivo, sobre papel */
+
+  /* Los dos anteriores son colores de MARCA y están calibrados sobre papel. Sobre
+     tinta hacen falta sus pasos claros, y el rojo tiene que dejar de ser el carmín:
+     un delta negativo es un dato, no una acción, así que lleva el rojo tierra de la
+     rampa divergente. Es la misma regla del encabezado, aplicada al revés. */
+  --esmeralda-claro: #4e9c74; /* dato positivo sobre tinta */
+  --rojo-dato: #cd6151; /* dato negativo sobre tinta */
+
+  /* ── papel · el mapa ──────────────────────────────────────────────── */
+  --papel: #f5f1ea; /* fondo del mapa; superficie contra la que se validan
+                       las rampas de escalas.ts */
+  --papel-2: #eae3d8;
+  --papel-line: #d8cfc0;
+  --papel-text: #221b18;
+  --sin-dato: #dcd5c8; /* municipio sin dato en la capa activa */
+
+  /* ── alias heredados ──────────────────────────────────────────────────
+     Los componentes ya escribían contra estos nombres. Se remapean aquí en vez
+     de tocar diecisiete ficheros: el cambio de identidad entra por el token. */
+  --bg: var(--ink);
+  --panel: var(--ink-1);
+  --panel-alt: var(--ink-2);
+  --track: var(--ink-3);
+  --border: var(--line);
+  --accent: var(--carmin); /* acciones */
+  --accent-hover: var(--carmin-claro);
+  --accent-soft: rgba(166, 19, 43, 0.16);
+  --active-bg: rgba(200, 149, 42, 0.13); /* estado activo = oro, no carmín */
+  --active-text: var(--text);
+
   /* radios (4px baseline; botones/inputs 8, cards 16) */
   --radius: 8px;
   --radius-sm: 6px;
   --radius-lg: 12px;
   --radius-xl: 16px;
-  /* elevación: capas tonales + bordes finos, sombras muy sutiles */
-  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.06);
-  --shadow-lg: -8px 0 24px rgba(15, 23, 42, 0.06);
+  /* elevación: sobre tinta las sombras no se ven — el relieve lo da el filete
+     y el escalón de superficie (ink → ink-1 → ink-2). La sombra sólo separa
+     lo que flota de verdad. */
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --shadow-lg: -10px 0 30px rgba(0, 0, 0, 0.45);
 }
 
 * {
@@ -39,30 +80,40 @@ body,
   margin: 0;
 }
 
+/* Tres familias, tres trabajos. Archivo es la voz de la interfaz; Instrument Serif
+   es la única voz editorial (nombres de lugar y titulares), y Geist Mono lleva todo
+   lo que es cifra, código INE o rótulo en versalitas. */
 body {
-  font-family: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
-  font-size: 14px;
-  line-height: 20px;
+  font-family: Archivo, system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
 
-/* números y datos técnicos: Geist (tabular) */
-.mono,
-.stat-valor {
-  font-family: "Geist", "Hanken Grotesk", sans-serif;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+/* display: nombres de municipio y titulares */
+.serif {
+  font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
-/* overline en mayúsculas (Geist), para cabeceras de sección y etiquetas */
+/* números y datos técnicos: Geist Mono, tabular */
+.mono,
+.stat-valor {
+  font-family: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* overline en versalitas, para cabeceras de sección y etiquetas */
 .label-caps {
-  font-family: "Geist", sans-serif;
-  font-size: 12px;
-  font-weight: 600;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.12em;
   color: var(--text-2);
 }
 
@@ -128,8 +179,8 @@ body {
   color: color-mix(in srgb, var(--text-2) 55%, transparent);
 }
 .input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--oro);
+  box-shadow: 0 0 0 3px rgba(200, 149, 42, 0.15);
 }
 
 /* botón primario (electric blue sólido) */
@@ -160,10 +211,10 @@ body {
 /* chip / tag pill: borde primario tenue */
 .chip {
   display: inline-block;
-  padding: 4px 12px;
+  padding: 5px 13px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--accent);
+  color: var(--text-2);
   background: var(--panel);
   border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
   border-radius: 999px;
@@ -171,8 +222,9 @@ body {
   transition: background 0.15s, border-color 0.15s;
 }
 .chip:hover {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--ink-3);
+  color: var(--text);
+  border-color: var(--oro);
 }
 
 .btn-ghost {
@@ -186,8 +238,8 @@ body {
   line-height: 1;
 }
 .btn-ghost:hover {
-  background: var(--panel-alt);
-  color: var(--accent);
+  background: var(--ink-2);
+  color: var(--text);
 }
 
 /* superficie glassmorphic (controles de mapa) */
@@ -233,12 +285,12 @@ body {
   transition: color 0.15s;
 }
 .topbar-tab:hover {
-  color: var(--accent);
+  color: var(--text);
 }
 .topbar-tab.activo {
-  color: var(--accent);
+  color: var(--oro);
   font-weight: 700;
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--oro);
 }
 
 /* ---------- sidebar ---------- */
@@ -267,10 +319,10 @@ body {
   width: 34px;
   height: 34px;
   flex-shrink: 0;
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: #fff;
-  font-family: "Geist", sans-serif;
+  border-radius: 7px;
+  background: var(--carmin);
+  color: var(--oro);
+  font-family: "Geist Mono", ui-monospace, monospace;
   font-weight: 700;
   font-size: 15px;
   display: flex;
@@ -279,10 +331,11 @@ body {
 }
 
 .sidebar-marca {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.1;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.05;
 }
 .sidebar-sub {
   font-size: 12px;
@@ -299,11 +352,11 @@ body {
 }
 
 .grupo-titulo {
-  font-family: "Geist", sans-serif;
-  font-size: 11px;
-  font-weight: 600;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   color: var(--text-2);
   margin: 10px 0 4px 6px;
 }
@@ -343,7 +396,7 @@ body {
   flex-shrink: 0;
 }
 .sidebar-item.activo .sidebar-icono {
-  color: var(--accent);
+  color: var(--oro);
   opacity: 1;
 }
 
@@ -360,7 +413,7 @@ body {
 
 .stat-card {
   padding: 10px 12px;
-  background: var(--bg);
+  background: var(--ink-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
 }
@@ -369,26 +422,26 @@ body {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-family: "Geist", sans-serif;
-  font-size: 11px;
-  font-weight: 600;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.12em;
   color: var(--text-2);
   margin-bottom: 4px;
 }
 
 .stat-valor {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
 }
 
 .stat-unidad {
-  font-family: "Hanken Grotesk", sans-serif;
+  font-family: Archivo, sans-serif;
   font-size: 10px;
   font-weight: 500;
-  color: var(--text-2);
+  color: var(--text-3);
   margin-left: 3px;
   letter-spacing: 0;
 }
@@ -404,16 +457,17 @@ body {
 
 /* ---------- ficha (drawer) ---------- */
 
+/* La ficha es una COLUMNA, no un panel encima del mapa. Era `position: absolute`
+   pegada a la derecha, así que aparecía justo sobre el municipio que acababas de
+   pulsar: para leer la ficha de un municipio había que dejar de verlo. Ahora el
+   mapa es fluido entre la sidebar y la ficha y nada se solapa. */
 .ficha {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(440px, 100vw); /* 400px se quedaba justo para el cono de Trayectoria */
+  position: relative;
+  flex: 0 0 auto;
+  width: 440px; /* 400px se quedaba justo para el cono de Trayectoria */
   z-index: 1100;
   background: var(--panel);
   border-left: 1px solid var(--border);
-  box-shadow: var(--shadow-lg);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -423,16 +477,30 @@ body {
      nunca la salida de un componente que React desmonta al instante. */
 }
 
+/* Por debajo de ~900 px, 280 de sidebar + 440 de ficha no dejan mapa que mirar:
+   ahí la ficha vuelve a ser panel encima — y recupera la sombra, porque entonces
+   sí está flotando (docs/design-system.md, «Relieve»). */
+@media (max-width: 900px) {
+  .ficha {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(440px, 100vw);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
 /* cabeceras de sección de la ficha: overline Geist con separador inferior */
 .ficha h3 {
   margin: 22px 0 10px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
-  font-family: "Geist", sans-serif;
-  font-size: 12px;
-  font-weight: 600;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.12em;
   color: var(--text-2);
 }
 
@@ -467,7 +535,7 @@ body {
 }
 .ficha-seccion-resumen {
   margin-left: auto;
-  font-family: "Hanken Grotesk", sans-serif;
+  font-family: Archivo, sans-serif;
   font-size: 11px;
   font-weight: 500;
   text-transform: none;
@@ -481,47 +549,207 @@ body {
   margin-top: 0;
 }
 
-/* tooltips de leaflet acordes al tema */
-.leaflet-tooltip {
-  font-family: "Hanken Grotesk", sans-serif;
-  font-size: 12px;
+/* ---------- línea de tiempo (LineaTiempo.tsx) ----------
+   El año era un <select> de 92 px en la cabecera de la sidebar. Ahora es una
+   línea pegada al borde inferior del mapa, del ancho del mapa: el eje temporal
+   se ve entero y a un palmo de lo que gobierna. Es armazón, así que es tinta —
+   el papel se acaba justo encima. */
+
+.linea-tiempo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 64px;
+  padding: 0 18px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.tiempo-play {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  border-radius: 999px;
+  background: var(--panel-alt);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.tiempo-play:hover:not(:disabled) {
+  background: var(--track);
+}
+/* Reproduciendo es un ESTADO mientras dura, no una acción que se dispara y acaba:
+   por eso oro y no carmín. */
+.tiempo-play.activo {
+  background: var(--oro);
+  border-color: var(--oro);
+  color: var(--ink);
+}
+.tiempo-play:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tiempo-anios {
+  display: flex;
+  align-items: flex-end;
+  height: 30px;
+}
+
+.tiempo-anio {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+  cursor: pointer;
+}
+.tiempo-anio .mono {
+  font-size: 9.5px;
+}
+.tiempo-anio:hover {
+  background: var(--panel-alt);
+  color: var(--text-2);
+}
+.tiempo-anio.activo {
   color: var(--text);
 }
+/* Año ya visitado y sin una sola fila: se atenúa, pero sigue pulsable. El mapa es
+   la única fuente de cobertura que hay, así que cerrar la visita sería cerrar la
+   comprobación. */
+.tiempo-anio.vacio {
+  opacity: 0.42;
+}
+
+.tiempo-punto {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--text-3);
+  transition: all 0.2s ease;
+}
+.tiempo-anio.activo .tiempo-punto {
+  width: 7px;
+  height: 7px;
+  background: var(--oro);
+}
+.tiempo-anio.vacio .tiempo-punto {
+  background: var(--ink-3);
+}
+
+/* Con once años los puntos solos no dicen a qué altura de la serie estás. */
+.tiempo-barra {
+  position: relative;
+  height: 2px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.tiempo-progreso {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 2px;
+  background: var(--oro);
+  transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tiempo-progreso,
+  .tiempo-punto {
+    transition: none;
+  }
+}
+
+.tiempo-lectura {
+  flex-shrink: 0;
+  min-width: 152px;
+  text-align: right;
+  border-left: 1px solid var(--border);
+  padding-left: 16px;
+}
+.tiempo-nota {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  min-height: 16px;
+}
+
+/* ---------- el mapa: la isla de papel ----------
+   El armazón es tinta, pero el mapa es papel. Es la única superficie clara de la
+   aplicación, y es deliberado: las rampas de escalas.ts están validadas contra
+   este #F5F1EA, no contra la tinta. Todo lo que se posa encima del mapa
+   (tooltips, controles, escala) lleva tinta sobre papel, no al revés. */
+
 .leaflet-container {
-  background: var(--bg);
+  background: var(--papel);
   font: inherit;
 }
 
-/* controles de leaflet (zoom, escala, atribución) glassmorphic acordes al tema */
+/* el municipio sin dato en la capa activa: ni blanco (se confundiría con el papel)
+   ni gris frío (rompería la gama) — beige apagado, sin croma */
+.leaflet-container .sin-dato {
+  fill: var(--sin-dato);
+}
+
+.leaflet-tooltip {
+  font-family: Archivo, sans-serif;
+  font-size: 12px;
+  background: #fffdfa;
+  border: 1px solid var(--papel-line);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 10px rgba(34, 27, 24, 0.15);
+  color: var(--papel-text);
+}
+.leaflet-tooltip::before {
+  border-top-color: var(--papel-line);
+}
+
+/* controles de leaflet (zoom, escala, atribución): papel, para no abrir un
+   agujero de tinta en mitad del mapa */
 .leaflet-bar {
-  border: 1px solid var(--border) !important;
-  box-shadow: var(--shadow) !important;
+  border: 1px solid var(--papel-line) !important;
+  box-shadow: 0 2px 10px rgba(34, 27, 24, 0.15) !important;
   border-radius: var(--radius-lg) !important;
   overflow: hidden;
-  background: color-mix(in srgb, #fff 80%, transparent) !important;
+  background: rgba(255, 253, 250, 0.85) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 .leaflet-bar a {
-  color: var(--text) !important;
+  color: var(--papel-text) !important;
   background: transparent !important;
-  border-bottom-color: var(--border) !important;
+  border-bottom-color: var(--papel-line) !important;
 }
 .leaflet-bar a:hover {
-  background: var(--panel-alt) !important;
-  color: var(--accent) !important;
+  background: var(--papel-2) !important;
+  color: var(--carmin) !important;
 }
 .leaflet-control-scale-line {
-  background: rgba(255, 255, 255, 0.75) !important;
-  border-color: var(--text-2) !important;
-  color: var(--text-2) !important;
+  background: rgba(255, 253, 250, 0.75) !important;
+  border-color: #7a6e62 !important;
+  color: #3d342d !important;
+  font-family: "Geist Mono", ui-monospace, monospace !important;
   font-size: 10px !important;
 }
 .leaflet-control-attribution {
-  background: rgba(255, 255, 255, 0.75) !important;
-  color: var(--text-2) !important;
+  background: rgba(255, 253, 250, 0.75) !important;
+  color: #7a6e62 !important;
   font-size: 10px !important;
+}
+.leaflet-control-attribution a {
+  color: #3d342d !important;
 }

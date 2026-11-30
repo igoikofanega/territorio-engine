@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ESCALAS, GRUPOS_MODOS, PESOS_DEFECTO, color, combinaCustom } from "./escalas";
+import { COLOR_CRECE, COLOR_DECAE, ESCALAS, GRUPOS_MODOS, PESOS_DEFECTO, SIN_DATO, color, combinaCustom } from "./escalas";
 import { CLAVES_INDICE, type Modo } from "./types";
 
 // `modos` (siempre visibles) + `secundarios` (plegados, ver Sidebar.tsx): las dos
@@ -67,8 +67,10 @@ describe("color", () => {
     [0, "#bajo"],
   ];
 
-  it("sin dato devuelve el gris neutro", () => {
-    expect(color(buckets, null)).toBe("#e2e8f0");
+  it("sin dato devuelve el beige de 'sin dato', no un gris frío", () => {
+    // Tiene que salir de la gama del papel: un slate azulado sobre #F5F1EA se lee
+    // como una clase más de una rampa fría, no como un hueco.
+    expect(color(buckets, null)).toBe(SIN_DATO);
   });
 
   it("elige el primer bucket cuyo umbral alcanza el valor", () => {
@@ -159,19 +161,59 @@ describe("cobertura del catálogo", () => {
 });
 
 describe("accesibilidad de las paletas divergentes", () => {
-  // prediccion/futuro/futuro_cohorte comparten FUT_BUCKETS. La paleta original
-  // (RdYlGn) fallaba el chequeo de daltonismo de la skill `dataviz`: verde y rojo son
-  // los dos extremos del eje de confusión de la deuteranopia/protanopia, y aquí es
-  // justo lo que hay que distinguir ("crece" vs "se vacía"). Ahora es azul/rojo.
-  it("la capa de predicción no usa verde para 'crece'", () => {
-    for (const modo of ["prediccion", "futuro", "futuro_cohorte"] as const) {
-      const azulOrojo = /^#(08|31|6b|fc|d7|99)/i;
+  /* Antes esto era una lista blanca de prefijos hexadecimales, que sólo sabía
+     reconocer los colores concretos de aquel día. Ahora que las rampas se generan
+     y se miden, el test comprueba la PROPIEDAD que importa y no los literales:
+     que ningún extremo divergente caiga en el verde.
+
+     El motivo sigue siendo el mismo. Verde y rojo son los dos extremos del eje de
+     confusión de la deuteranopia y la protanopia, y en estas capas es justo lo que
+     hay que distinguir ("crece" frente a "se vacía"). El rediseño foral proponía
+     esmeralda ↔ carmín por la bandera; medido, ese par cae a ΔE 4,7 en
+     deuteranopia. De ahí que el polo positivo siga siendo azul. */
+
+  /** Tono en grados OKLCH (0 = rojo, ~145 = verde, ~250 = azul). */
+  function tono(hex: string): number {
+    const n = parseInt(hex.slice(1), 16);
+    const lineal = (c: number) => {
+      const x = c / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    const r = lineal((n >> 16) & 255), g = lineal((n >> 8) & 255), b = lineal(n & 255);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+    const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    return ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360;
+  }
+
+  const DIVERGENTES = ["prediccion", "futuro", "futuro_cohorte", "rendimiento"] as const;
+
+  it("ningún extremo divergente cae en el verde", () => {
+    // franja verde de OKLCH, con margen a ambos lados
+    const esVerde = (h: number) => h > 120 && h < 190;
+    for (const modo of DIVERGENTES) {
       for (const [, hex] of ESCALAS[modo].buckets) {
-        expect(hex, `${modo} ${hex}`).toMatch(azulOrojo);
-        expect(hex.toLowerCase(), `${modo} no debe volver a usar verde`).not.toMatch(
-          /^#(00|1a|a6|31a3|78c6)/,
-        );
+        expect(esVerde(tono(hex)), `${modo} ${hex} (tono ${tono(hex).toFixed(0)}°)`).toBe(false);
       }
+    }
+  });
+
+  it("los dos polos son azul y rojo, y están a más de 90° uno del otro", () => {
+    const crece = tono(COLOR_CRECE), decae = tono(COLOR_DECAE);
+    expect(crece, `crece ${COLOR_CRECE}`).toBeGreaterThan(220); // azul
+    expect(crece).toBeLessThan(290);
+    expect(decae, `decae ${COLOR_DECAE}`).toBeLessThan(60); // rojo
+    const separacion = Math.min(Math.abs(crece - decae), 360 - Math.abs(crece - decae));
+    expect(separacion).toBeGreaterThan(90);
+  });
+
+  it("las capas divergentes usan la rampa del sistema, no hexadecimales sueltos", () => {
+    for (const modo of DIVERGENTES) {
+      const hexes = ESCALAS[modo].buckets.map(([, h]) => h);
+      expect(hexes, modo).toContain(COLOR_CRECE);
+      expect(hexes, modo).toContain(COLOR_DECAE);
     }
   });
 });

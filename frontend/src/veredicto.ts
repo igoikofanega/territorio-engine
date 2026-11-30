@@ -1,4 +1,5 @@
 import { COLOR_CRECE, COLOR_DECAE } from "./escalas";
+import { ANCHO_CONFIANZA } from "./incertidumbre";
 import type { FichaData } from "./types";
 
 /** La respuesta a la pregunta bandera del proyecto: "¿hacia dónde va este pueblo?".
@@ -93,8 +94,10 @@ export function veredicto(f: FichaData): Veredicto {
     const ancho = cambio_sup - cambio_inf;
     // Umbrales en puntos porcentuales del propio ancho de la banda, no relativos a la
     // población: son directamente lo que el usuario lee (cambio_inf/cambio_sup), así
-    // que no hace falta una segunda escala para explicar la confianza.
-    confianza = ancho <= 6 ? "alta" : ancho <= 14 ? "media" : "baja";
+    // que no hace falta una segunda escala para explicar la confianza. Los mismos
+    // números cortan los tramos de la capa «Cuánta duda» (ver `incertidumbre.ts`).
+    confianza =
+      ancho <= ANCHO_CONFIANZA.alta ? "alta" : ancho <= ANCHO_CONFIANZA.media ? "media" : "baja";
   }
 
   // El titular se construye SABIENDO ya si hay que ser prudente. La regla que no se
