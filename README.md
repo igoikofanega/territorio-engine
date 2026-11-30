@@ -233,7 +233,7 @@ flowchart LR
     DB[("<b>db</b><br/>PostgreSQL 16<br/>+ PostGIS 3.4")]
     ML["ML layer<br/>sklearn · libpysal"]
     MLF["<b>mlflow</b><br/>tracking +<br/>model registry"]
-    API["<b>api</b><br/>FastAPI async<br/>read-only"]
+    FILES[("static files<br/>map layers · municipality pages<br/>search + recommender indexes")]
     FE["<b>frontend</b><br/>React + Vite<br/>Leaflet"]
 
     fuentes --> ORQ
@@ -243,19 +243,24 @@ flowchart LR
     DB --> ML
     ML --> MLF
     ML --> DB
-    DB --> API
-    API --> FE
+    ORQ --> FILES
+    FILES --> FE
 ```
 
-Five services, all reproducible through Docker Compose.
+Four services, all reproducible through Docker Compose. **There is no API**
+([ADR 0008](docs/adr/0008-sin-api.md)): the orchestrator writes everything the app needs as
+~63 MB of static JSON, and the browser only reads files. Search and the recommender run
+client-side over two small indexes, and were verified to return exactly what the old API
+returned across 37,537 queries ([report](docs/evaluacion/equivalencia-datos.md)). What runs
+locally is what gets uploaded to S3; PostgreSQL is a build tool, not a runtime dependency.
 
 Two rules are structural, not stylistic:
 
 1. **Raw data is immutable.** Every ingestion lands the original file in `raw/` *before*
    transforming anything. Re-running a pipeline never re-downloads, and the provenance of
    every number is traceable to a file on disk.
-2. **Spatial joins are precomputed offline.** The orchestrator is the only writer; the API
-   only reads. PostGIS never computes geometry at request time.
+2. **Everything is precomputed offline.** The orchestrator is the only writer, and nothing
+   is computed at request time — there is no server to compute it.
 
 ---
 
@@ -298,7 +303,6 @@ make up
 
 | Service | URL |
 |---|---|
-| API (OpenAPI docs) | http://localhost:8000/docs |
 | Dagster UI | http://localhost:3010 |
 | MLflow | http://localhost:5055 |
 | Frontend | http://localhost:5173 |
@@ -331,29 +335,33 @@ make riesgo          # calibrated depopulation risk
 make arquetipos      # K-means archetypes
 make proyectar       # cohort-component projection
 make ficha           # assemble the per-municipality document  ← required, see below
+make datos           # write what the app reads as static files ← required, see below
 make capas           # write the map layers as static files    ← required, see below
 ```
 
-**`make ficha` and `make capas` are not optional, and they go last.** Since
-[ADR 0006](docs/adr/0006-ficha-materializada.md) and
-[ADR 0007](docs/adr/0007-capas-como-ficheros.md) the API builds neither the municipality
-page nor the map layers on the fly, and there is no fallback:
+**`make ficha`, `make datos` and `make capas` are not optional, and they go last, in that
+order.** The app has no server behind it
+([ADR 0006](docs/adr/0006-ficha-materializada.md),
+[0007](docs/adr/0007-capas-como-ficheros.md), [0008](docs/adr/0008-sin-api.md)): it reads
+files, and these three targets are what write them.
 
 | Skip this | And this breaks |
 |---|---|
-| `make ficha` | `/municipio/{cod}` returns **404 for all 8,217 municipalities** — the detail panel stops working |
+| `make ficha` | `make datos` has nothing to export — the detail panel stays empty for every municipality |
+| `make datos` | `frontend/public/datos/` stays empty — **no detail panel, no search, no summary, no recommender** |
 | `make capas` | `frontend/public/capas/` stays empty — **the map draws nothing** |
 
-The `frontend` service mounts that directory, so re-running `make capas` is enough:
-no rebuild needed. It is also in `.dockerignore`, so the 26 MB it holds never enter
-the image — which is why the layers must be generated wherever the stack runs.
+The `frontend` service mounts both directories, so re-running the targets is enough: no
+rebuild needed. They are also in `.dockerignore`, so the ~63 MB they hold never enter the
+image — which is why they must be generated wherever the stack runs.
 
-Nothing at startup warns you: the `ficha_completa` and `capas_completas` checks only run
-when you materialise those assets, which is precisely the step that would be missing.
+Nothing at startup warns you: the `ficha_completa`, `datos_completos` and
+`capas_completas` checks only run when you materialise those assets, which is precisely
+the step that would be missing.
 
-The same ordering applies when deploying: migrate, load, `make ficha`, `make capas`, *then*
-point traffic at the app. And re-run both after reloading any source table, or they will
-keep serving the previous snapshot.
+The same ordering applies when deploying: migrate, load, `make ficha`, `make datos`,
+`make capas`, *then* upload `frontend/public/` and point traffic at it. And re-run all three
+after reloading any source table, or they will keep serving the previous snapshot.
 
 `make help` lists every target. Two caveats worth knowing before you start: `ingest-clima`
 takes ~40 minutes because AEMET's API is rate-limited to one station every 3 seconds and
@@ -386,7 +394,7 @@ with your UID, so nothing lands in the repo owned by root.
 **Rebuilds are per-service.** After changing code, restarting is not enough:
 
 ```bash
-docker compose up --build -d api
+docker compose up --build -d orchestrator
 ```
 
 Tests must pass **without network access and without API keys**; anything external is
@@ -395,7 +403,7 @@ just cloned it.
 
 CI runs lint, mypy, tests with coverage (with a threshold that fails the build, not just a
 report), the full frontend pipeline, a schema-drift check against a real PostGIS instance,
-a Docker build of all five services, and publishes multi-arch images (amd64 + arm64) to
+a Docker build of all four services, and publishes multi-arch images (amd64 + arm64) to
 GHCR on `main`.
 
 **What the tests actually defend.** Three of them exist because the corresponding failure
@@ -423,22 +431,23 @@ is done, what is next, and the known debt.
 ├── docs/               # architecture, matrix spec, ADRs, design system
 ├── raw/                # immutable landing zone (git-ignored)
 ├── services/
-│   ├── api/            # FastAPI, read-only
-│   │   └── src/territorio_api/
-│   │       ├── capas.py        # declarative layer registry + endpoint factory
-│   │       └── routers/        # endpoints grouped by domain
 │   ├── orchestrator/   # Dagster + Alembic + ML — the only writer
 │   │   ├── migrations/         # 29 revisions
 │   │   └── src/territorio_pipelines/
 │   │       ├── sources/        # 15 source adapters
+│   │       ├── capas.py        # declarative map-layer registry → public/capas/
+│   │       ├── datos.py        # pages, summaries, indexes → public/datos/
 │   │       └── ml/             # models, features, spatial statistics
 │   └── mlflow/         # tracking server
 └── frontend/           # React + TypeScript + Vite + Leaflet
-    └── src/escalas.ts  # the product catalogue: 24 map modes
+    ├── public/         # capas/ and datos/: generated, git-ignored, uploaded as-is
+    └── src/
+        ├── escalas.ts  # the product catalogue: map modes
+        └── datos.ts    # file loading, plus client-side search and recommender
 ```
 
-Adding a map layer is one entry in `capas.py` (server) and one in `escalas.ts` (client), not
-a copied endpoint — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Adding a map layer is one entry in `capas.py` (pipeline) and one in `escalas.ts` (client),
+not a copied endpoint — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 

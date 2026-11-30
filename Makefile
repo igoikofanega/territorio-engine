@@ -21,7 +21,6 @@ build: ## Reconstruye las imágenes
 	docker compose build
 
 test: ## Tests de los servicios Python
-	cd services/api && uv run pytest -q
 	cd services/orchestrator && uv run pytest -q
 
 lint: ## Lint del monorepo (ruff)
@@ -33,7 +32,6 @@ fmt: ## Formatea el código
 	uvx ruff@0.16.3 check --fix .
 
 typecheck: ## Comprobación de tipos (mypy) de los servicios Python
-	cd services/api && uv run mypy
 	cd services/orchestrator && uv run mypy
 
 front-build: ## Build de producción (temporal, para medir tamaño de bundle)
@@ -44,12 +42,6 @@ front-lint: ## Lint + tipos del frontend (en contenedor)
 
 front-test: ## Tests del frontend (vitest, en contenedor)
 	$(NODE_RUN) sh -c "npm ci --silent && npx vitest run"
-
-equivalencia-datos: ## Compara los ficheros de public/datos con la API en vivo (ADR 0008)
-	docker run --rm --network host --user "$$(id -u):$$(id -g)" -e HOME=/tmp \
-		-e EQUIVALENCIA_API=http://localhost:$${API_PORT:-8010} \
-		-v "$$PWD/frontend":/app -w /app node:22-alpine \
-		sh -c "npm ci --silent && npx vitest run src/equivalencia.test.ts"
 
 front-check: front-lint front-test ## Todas las comprobaciones del frontend
 

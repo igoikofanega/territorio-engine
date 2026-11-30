@@ -28,7 +28,6 @@ make up
 
 | Service     | URL                     |
 |-------------|-------------------------|
-| API         | http://localhost:8000   |
 | Dagster UI  | http://localhost:3010   |
 | MLflow      | http://localhost:5055   |
 | Frontend    | http://localhost:5173   |
@@ -50,7 +49,7 @@ make ingest-padron
 ```bash
 make lint    # ruff check + format --check
 make fmt     # ruff format + fix
-make test    # pytest for both Python services
+make test    # pytest for the orchestrator
 make hooks   # install pre-commit hooks (do this once)
 ```
 
@@ -58,7 +57,7 @@ make hooks   # install pre-commit hooks (do this once)
 its image; restarting is not enough:
 
 ```bash
-docker compose up --build -d api
+docker compose up --build -d orchestrator
 ```
 
 ## Principles
@@ -76,8 +75,9 @@ lives in [`AGENTS.md`](AGENTS.md).
 3. **Honesty about data.** Flag anything imputed, masked or estimated. Never
    present an estimate as a measurement. `cod_municipio` is a **5-character
    string** — leading zeros are significant.
-4. **Spatial joins are precomputed offline** in pipelines. The API only reads;
-   PostGIS does not compute geometry at request time.
+4. **Everything is precomputed offline** in pipelines. There is no API
+   ([ADR 0008](docs/adr/0008-sin-api.md)): the app reads static files that the
+   orchestrator writes, so nothing — geometry included — is computed at request time.
 
 ## Adding a data source
 
@@ -109,7 +109,7 @@ Conventional Commits, in Spanish, scoped by area:
 
 ```
 feat(datos): cobertura de banda ancha — fibra, 100 Mbps y 5G
-fix(api): corrige el filtro de provincia en /renta.geojson
+fix(capas): corrige el filtro de provincia de la capa de renta
 docs(adr): 0004 ampliación de fuentes más allá del MVP
 ```
 

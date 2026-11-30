@@ -1,6 +1,7 @@
 # ADR 0003 — Topología de la arquitectura
 
-- **Estado:** aceptado
+- **Estado:** aceptado; **revisado por el [ADR 0008](0008-sin-api.md)** (2026-10-03), que
+  retira el servicio `api`
 - **Fecha:** 2026-06-25
 
 ## Decisión

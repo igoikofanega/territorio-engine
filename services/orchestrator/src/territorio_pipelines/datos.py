@@ -45,7 +45,7 @@ from .provincias import PROVINCIAS
 DESTINO = Path(os.environ.get("DATOS_DIR", "/data/datos"))
 
 #: Provincias con capa de noticias (ADR 0005). Fuera de aquí no hay «cero noticias», hay
-#: «no consultado». Copia de `territorio_api.constants.PROVINCIAS_NOTICIAS` hasta el corte.
+#: «no consultado». Viaja al cliente en `provincias.json`.
 PROVINCIAS_NOTICIAS: tuple[str, ...] = ("31",)
 
 #: Tope de titulares por ficha. Mismo valor que tenía el endpoint.

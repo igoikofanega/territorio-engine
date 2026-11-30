@@ -26,17 +26,6 @@ services:
       timeout: 5s
       retries: 10
 
-  api:
-    build: ./services/api
-    restart: unless-stopped
-    environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://territorio:territorio@db:5432/territorio}
-    ports:
-      - "${API_PORT:-8000}:8000"
-    depends_on:
-      db:
-        condition: service_healthy
-
   orchestrator:
     build: ./services/orchestrator
     restart: unless-stopped
@@ -101,8 +90,6 @@ services:
       - ./frontend/public/datos:/app/public/datos
     ports:
       - "${FRONTEND_PORT:-5173}:5173"
-    depends_on:
-      - api
 
 volumes:
   db_data:

@@ -197,13 +197,13 @@ def ningun_anio_pierde_cobertura() -> AssetCheckResult:
 def ficha_completa() -> AssetCheckResult:
     """Todos los municipios tienen ficha, y la ficha no se ha quedado atrás de la matriz.
 
-    Desde el ADR 0006 la API no tiene ruta de respaldo: un municipio sin ficha es un 404 en
-    la aplicación, no una consulta más lenta. Esta comprobación es lo que convierte ese 404
-    en un fallo del pipeline, que es donde se puede ver.
+    La ficha no tiene ruta de respaldo (ADR 0006): un municipio sin ficha acaba siendo un
+    fichero que falta en la aplicación (ADR 0008), no una consulta más lenta. Esta
+    comprobación es lo que convierte ese hueco en un fallo del pipeline, donde se ve.
 
     La segunda mitad vigila lo contrario, que es más difícil de notar: una ficha que existe
     pero está vieja. Si alguien recarga el padrón con un año nuevo y se olvida de
-    `make ficha`, las 8.217 fichas siguen ahí y la API sirve indefinidamente la serie del
+    `make ficha`, las 8.217 fichas siguen ahí y se sirve indefinidamente la serie del
     año anterior, con el índice y la predicción ya recalculados en la base pero no en el
     documento. Contar fichas no lo vería.
 
