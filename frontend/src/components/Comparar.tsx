@@ -3,11 +3,10 @@ import { m } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 
+import { cargarFicha } from "../datos";
 import type { FichaData } from "../types";
 import Buscador from "./Buscador";
 import Sparkline from "./Sparkline";
-
-const API = "/api";
 
 /** Última observación no nula de un campo de la serie. */
 function ultimo(f: FichaData | null, campo: "poblacion" | "renta" | "alquiler"): number | null {
@@ -81,11 +80,11 @@ export default function Comparar({ codA, codB, onClose }: { codA: string | null;
 
   useEffect(() => {
     if (!selA) { setA(null); return; }
-    fetch(`${API}/municipio/${selA}`).then((r) => r.json()).then(setA).catch(() => setA(null));
+    cargarFicha(selA).then(setA).catch(() => setA(null));
   }, [selA]);
   useEffect(() => {
     if (!selB) { setB(null); return; }
-    fetch(`${API}/municipio/${selB}`).then((r) => r.json()).then(setB).catch(() => setB(null));
+    cargarFicha(selB).then(setB).catch(() => setB(null));
   }, [selB]);
 
   const eur = (v: number | null) => (v == null ? "—" : `${Math.round(v).toLocaleString("es")} €`);

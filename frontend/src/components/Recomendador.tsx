@@ -2,22 +2,10 @@ import { Wand2, X } from "lucide-react";
 import { m } from "motion/react";
 import { useState } from "react";
 
+import { cargarIndice, type ParamsRecomendar, recomendar, type Recomendacion } from "../datos";
 import { CLAVES_INDICE, type Pesos } from "../types";
 
-const API = "/api";
-
-type Resultado = {
-  cod: string;
-  nombre: string;
-  provincia: string;
-  score: number;
-  razones: string[];
-  pob: number | null;
-  alquiler: number | null;
-  temp: number | null;
-  riesgo_pct: number | null;
-  cambio_pct: number | null;
-};
+type Resultado = Recomendacion;
 
 const TAMANOS = [
   { label: "Pueblo", desc: "hasta 5.000", pob_min: undefined, pob_max: 5000 },
@@ -51,19 +39,20 @@ export default function Recomendador({
 
   const buscar = () => {
     setCargando(true);
-    const p = new URLSearchParams();
     const t = TAMANOS[tamano];
     const c = CLIMAS[clima];
-    if (t.pob_min != null) p.set("pob_min", String(t.pob_min));
-    if (t.pob_max != null) p.set("pob_max", String(t.pob_max));
-    if (c.temp_min != null) p.set("temp_min", String(c.temp_min));
-    if (c.temp_max != null) p.set("temp_max", String(c.temp_max));
-    if (alquilerMax.trim()) p.set("alquiler_max", alquilerMax.trim());
-    if (saludCerca) p.set("km_salud_max", "5");
-    for (const k of CLAVES_INDICE) p.set(`w_${k}`, pesos[k].toFixed(2));
-    fetch(`${API}/recomendar?${p.toString()}`)
-      .then((r) => r.json())
-      .then((d: Resultado[]) => setResultados(d))
+    const alquiler = alquilerMax.trim() ? Number(alquilerMax.trim()) : undefined;
+    // El endpoint rechazaba un tope de alquiler que no fuese número (422) y la lista salía
+    // vacía; se conserva en vez de ignorar el filtro en silencio.
+    if (alquiler !== undefined && Number.isNaN(alquiler)) { setResultados([]); setCargando(false); return; }
+    const p: ParamsRecomendar = {
+      pob_min: t.pob_min, pob_max: t.pob_max, temp_min: c.temp_min, temp_max: c.temp_max,
+      alquiler_max: alquiler, km_salud_max: saludCerca ? 5 : undefined,
+    };
+    // Los pesos con dos decimales, como viajaban en la URL: es lo que se comparó.
+    for (const k of CLAVES_INDICE) p[`w_${k}`] = Number(pesos[k].toFixed(2));
+    cargarIndice()
+      .then((d) => setResultados(recomendar(d, p)))
       .catch(() => setResultados([]))
       .finally(() => setCargando(false));
   };

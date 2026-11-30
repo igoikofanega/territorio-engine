@@ -1,9 +1,8 @@
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { buscar, cargarBuscar } from "../datos";
 import type { Sugerencia } from "../types";
-
-const API = "/api";
 
 export default function Buscador({ onSelect }: { onSelect: (cod: string) => void }) {
   const [q, setQ] = useState("");
@@ -13,13 +12,14 @@ export default function Buscador({ onSelect }: { onSelect: (cod: string) => void
 
   useEffect(() => {
     if (q.trim().length < 2) { setItems([]); return; }
-    const id = setTimeout(() => {
-      fetch(`${API}/buscar?q=${encodeURIComponent(q.trim())}`)
-        .then((r) => r.json())
-        .then((d: Sugerencia[]) => { setItems(d); setCursor(0); })
-        .catch(() => setItems([]));
-    }, 150);
-    return () => clearTimeout(id);
+    // La búsqueda es local (ADR 0008): el índice se descarga una vez y cada tecla es
+    // una pasada sobre 8.217 nombres, sin red. `vigente` descarta la respuesta de una
+    // tecla anterior si el índice aún estaba llegando.
+    let vigente = true;
+    cargarBuscar()
+      .then((d) => { if (vigente) { setItems(buscar(d, q)); setCursor(0); } })
+      .catch(() => setItems([]));
+    return () => { vigente = false; };
   }, [q]);
 
   const pick = (s: Sugerencia) => {

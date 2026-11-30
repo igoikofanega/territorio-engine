@@ -1,19 +1,18 @@
 import { ArrowUpRight, CircleHelp, GitFork, Siren, Sparkles, TrendingDown, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { cargarResumen } from "../datos";
 import { COLOR_CRECE, COLOR_DECAE, RIESGO_COLORES } from "../escalas";
 import type { Modo } from "../types";
 import { resumenAgregado, type VeredictosAgregados } from "../veredicto";
 
-const API = "/api";
-
 type RankItem = { cod: string; nombre: string; valor: number };
 
-/** La forma de `/resumen`. Los campos opcionales NO lo son en la API de esta rama:
- *  son los que se añadieron después, y este panel puede estar hablando con un
- *  contenedor `api` más antiguo que él. Escribirlos como obligatorios le hacía
- *  prometer a TypeScript algo que solo puede cumplir el servidor, y el precio era
- *  una pantalla en negro cuando no llegaban. */
+/** La forma de `resumen/<prov>.json`. Los campos opcionales NO lo son en lo que
+ *  escribe el pipeline de esta rama: son los que se añadieron después, y este panel
+ *  puede estar leyendo ficheros generados antes que él. Escribirlos como obligatorios
+ *  le hacía prometer a TypeScript algo que solo puede cumplir el pipeline, y el precio
+ *  era una pantalla en negro cuando no llegaban. */
 type Resumen = {
   ambito: string;
   n_municipios: number;
@@ -34,10 +33,10 @@ type Resumen = {
   };
 };
 
-/** Qué le falta a la respuesta de lo que este panel sabe pintar. Una API por detrás
- *  no es un error del usuario: se pinta lo que sí hay y se dice, con nombres, lo que
- *  no ha llegado — que es la diferencia entre «esto está roto» y «reconstruye el
- *  contenedor `api`». */
+/** Qué le falta al fichero de lo que este panel sabe pintar. Unos ficheros por detrás
+ *  no son un error del usuario: se pinta lo que sí hay y se dice, con nombres, lo que
+ *  no ha llegado — que es la diferencia entre «esto está roto» y «regenera los
+ *  ficheros». */
 function camposQueFaltan(d: Resumen): string[] {
   return [
     d.veredictos == null ? "el veredicto agregado" : null,
@@ -152,7 +151,7 @@ export default function Dashboard({ prov, ambitoNombre, onSelect, onCapa }: { pr
 
   useEffect(() => {
     setD(null);
-    fetch(`${API}/resumen?prov=${prov}`).then((r) => r.json()).then(setD).catch(() => setD(null));
+    cargarResumen<Resumen>(prov).then(setD).catch(() => setD(null));
   }, [prov]);
 
   if (!d) return <div style={{ padding: 40, color: "var(--text-2)" }}>Cargando resumen de {ambitoNombre}…</div>;
@@ -170,9 +169,8 @@ export default function Dashboard({ prov, ambitoNombre, onSelect, onCapa }: { pr
 
       {faltan.length > 0 && (
         <div className="panel" style={{ padding: "12px 14px", marginBottom: 18, borderLeft: "3px solid var(--oro)", fontSize: 12, color: "var(--text-2)", lineHeight: 1.5 }}>
-          La API que responde no trae {faltan.join(", ")}. Es una versión anterior a
-          esta interfaz: reconstruye el servicio <span className="mono">api</span>
-          {" "}(<span className="mono">docker compose up -d --build api</span>) para verlo.
+          El resumen generado no trae {faltan.join(", ")}. Es anterior a esta
+          interfaz: regenera los ficheros (<span className="mono">make datos</span>) para verlo.
         </div>
       )}
 
