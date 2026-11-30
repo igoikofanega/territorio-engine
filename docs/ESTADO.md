@@ -1,6 +1,6 @@
 # Estado del proyecto y por dónde seguir
 
-> **Documento de traspaso.** Última actualización: **2026-09-05**.
+> **Documento de traspaso.** Última actualización: **2026-11-30**.
 > Si eres un agente empezando una conversación nueva: lee esto y
 > [`AGENTS.md`](../AGENTS.md) antes de tocar nada. Aquí está el *estado* y el *plan*;
 > en `AGENTS.md`, las reglas.
@@ -13,10 +13,11 @@ El repositorio está **publicado y verde**: <https://github.com/igoikofanega/ter
 
 | | |
 |---|---|
-| Commits | 72, todos atribuidos a `igoikofanega <i.goikofanega@gmail.com>` |
-| CI | 7 jobs, todos en verde |
-| Imágenes | `api`, `orchestrator`, `frontend` en GHCR (amd64 + arm64) |
-| Tests | 437 (110 API · 311 orchestrator · 16 frontend) |
+| Commits | 131 en local; **`main` va por delante de `origin`** (el push lo hace el usuario) |
+| Servicios | 4: `db`, `orchestrator`, `mlflow`, `frontend` — **sin API** desde el ADR 0008 |
+| CI | 7 jobs, todos en verde en el último push |
+| Imágenes | `orchestrator`, `frontend` en GHCR (amd64 + arm64) |
+| Tests | 660 (520 orchestrator · 140 frontend) |
 | Licencia | Apache-2.0, con `NOTICE` de las 14 fuentes |
 | Secretos | 0 filtraciones (gitleaks + trufflehog sobre todo el historial) |
 | Protecciones | Escaneo de secretos, push protection, sin force-push en `main` |
@@ -36,6 +37,53 @@ ventana 2015-2026.
 > Hasta esa fecha se publicaba MAE 5.79 / R² 0.34; ese número salía de un dataset con
 > fuga temporal (ver abajo). Sigue siendo un corte único sin dispersión: pendiente el
 > backtest de origen rodante.
+
+---
+
+## Sin API — ADR 0008 (hecho, 2026-11-30)
+
+La aplicación ya no tiene servidor. El orchestrator escribe todo lo que el navegador lee
+como ficheros estáticos —`frontend/public/capas/` (`make capas`, ADR 0007) y
+`frontend/public/datos/` (`make datos`, nuevo)— y eso mismo es lo que se subirá a S3. El
+buscador y el recomendador corren en el navegador (`frontend/src/datos.ts`).
+
+Antes del corte se comparó todo contra la API viva: **37.537 combinaciones, 0
+diferencias**, en dos pasadas ([informe](evaluacion/equivalencia-datos.md)). Lo que
+encontró y conviene recordar:
+
+- **Empates que resolvía el plan de Postgres** en tres sitios (homónimos en la búsqueda,
+  rankings del resumen con `LIMIT 6`, titulares del mismo día). Ahora todos desempatan
+  por código. Si escribes una consulta con `ORDER BY … LIMIT`, desempata.
+- **La colación de la base no se traduce, se exporta.** `buscar.json` lleva los nombres ya
+  en el orden de `ORDER BY nombre` (glibc `en_US.utf8`) y ya normalizados con
+  `f_unaccent`. No sustituyas eso por `localeCompare`: difiere en 146 búsquedas.
+- `\p{Diacritic}` en JavaScript se come el punto volado catalán (`l·l`). Se usa `\p{Mn}`.
+
+También en esta sesión: se integró la rama `rediseno-navarra` (identidad, cinco rampas,
+línea de tiempo bajo el mapa y la capa «Cuánta duda»), que llevaba tres meses sin fusionar.
+
+### Por dónde seguir: el despliegue
+
+[`despliegue-aws.md`](despliegue-aws.md) está revisado: B-cero queda en **≈ 3,37 $/mes**,
+solo S3 + CloudFront + una tarea Fargate diaria. Antes de tocar AWS (sección 8):
+
+1. **Que `escribir()` no reescriba ficheros idénticos.** Sin eso, subir ~10.000 ficheros
+   al día son ~1,50 $/mes en PUT de S3, casi la mitad de la factura.
+2. `npm run build` en lugar de `npm run dev`.
+3. `Content-Encoding: gzip` al subir.
+4. Terraform o CDK, y GitHub Actions con OIDC.
+
+**Las credenciales de AWS** las tiene el usuario en `~/.aws/aws_creds.env` (fuera del
+repo). No se han usado todavía: el despliegue crea recursos que cuestan dinero, así que
+cada paso en AWS se confirma con el usuario antes.
+
+### Restos de esta sesión, para el usuario
+
+- `services/api/` sigue en disco con lo no versionado (`.venv`, cachés). Se puede borrar.
+- Los ficheros de `frontend/public/datos/` los escribe el contenedor como **root**. Los de
+  `capas/` son del usuario porque alguna vez se cambió el propietario a mano; nada en el
+  repo lo hace. Hay que resolverlo antes de que moleste (un `chown` tras `make datos`).
+- `.env` local conserva `API_PORT=8010`: ya no lo usa nada.
 
 ---
 
@@ -277,7 +325,7 @@ el **criterio de aceptación de la ablación**, escrito antes de ver ningún res
 | Piloto + puerta de decisión | ✅ 34.126/34.126 etiquetados; 160 municipios cubiertos |
 | Features de noticias (migración 0030, `features_noticias.py`) | ✅ código + 23 tests |
 | Ablación de tres brazos (`ablacion.py`) | ✅ **ejecutada: rechazar** |
-| Informe narrativo (migración 0031, `narrativa.py`, endpoint) | ✅ consumido en la ficha; 10/272 generadas (cuota) |
+| Informe narrativo (migración 0031, `narrativa.py`) | ✅ consumido en la ficha; **272/272** generadas y aceptadas |
 | Agregación noticias_anual | ✅ 507 filas, 160 municipios |
 
 **Fase 3 cerrada.** El etiquetado terminó (34.126 titulares con Gemini 3.1 Flash Lite),
@@ -299,7 +347,7 @@ el golden set explica por qué: solo el 13,5 % de los titulares que GDELT atribu
 municipio hablan de él. **El MAE de la ablación (4,07) no es comparable con el del modelo
 bandera (5,74)**: horizonte 3, solo Navarra, otra ventana.
 
-### Narrativas: conectadas, generadas a medias
+### Narrativas: conectadas, generadas a medias (completadas después: 272/272)
 
 El panel **En pocas palabras** ya sale en la ficha, con el modelo a la vista y la nota de
 que el texto está verificado automáticamente. Sólo hay **10 de 272**: el etiquetado masivo
@@ -420,15 +468,17 @@ Ordenada por lo que más contradice los principios declarados del proyecto:
 
 ```bash
 make check     # todo lo que valida el CI, en local
-make up        # levanta los 5 servicios
+make up        # levanta los 4 servicios
 make help      # ~30 targets de ingesta y modelos
 ```
 
-- **El rebuild es por servicio**: `docker compose up --build -d api`. Reiniciar no basta.
+- **El rebuild es por servicio**: `docker compose up --build -d orchestrator`. Reiniciar
+  no basta. Lo que lee la aplicación, en cambio, se regenera sin rebuild: `make datos` y
+  `make capas` escriben en directorios montados.
 - **Los tests deben pasar sin red y sin API keys.** Todo lo externo va con fixtures
   grabadas. Es lo que hace el repo reproducible para quien lo clone.
 - **Node no hace falta en el host**: `make front-check` lo corre en contenedor.
-- El puerto de la API en el `.env` local es **8010**, no 8000.
+- La aplicación está en <http://localhost:5173>; ya no hay API en ningún puerto.
 
 ### Trampas del entorno
 
@@ -440,9 +490,10 @@ make help      # ~30 targets de ingesta y modelos
   (mlflow `<3`, node 22, python 3.12, greenlet). **Esos ignore no son pereza**: cada uno
   protege algo que el CI no detectaría.
 
-### Verificar un refactor de la API
+### Verificar que algo nuevo hace lo mismo que lo viejo
 
-Hay una técnica que funcionó muy bien y conviene reutilizar: capturar las respuestas de
-todos los endpoints **antes y después** contra la base de datos real y compararlas.
-Detectó dos fallos que los tests no habrían pillado. El script está en el scratchpad de la
-sesión; reconstruirlo son 15 líneas de `curl` sobre una lista de endpoints.
+Una técnica que ha funcionado tres veces (refactor de la API, ADR 0007, ADR 0008) y conviene
+reutilizar: comparar **exhaustivamente** lo nuevo contra lo viejo, en vivo y sobre los datos
+reales, antes de borrar lo viejo. Ejecutarlo **dos veces**: en el ADR 0008 una diferencia
+solo apareció en la segunda pasada, y eso delató un empate resuelto por el plan de Postgres.
+Y antes de fiarse de un cero, romper algo a propósito y comprobar que se detecta.

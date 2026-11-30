@@ -32,7 +32,7 @@ ADR:
 
 | | |
 |---|---|
-| Las 8.217 fichas enteras | **19 MB** |
+| Las 8.217 fichas enteras | **19 MB** — *mal medido: son 37,6 MB, 12,5 con gzip; ver [informe](../evaluacion/equivalencia-datos.md#tamaños)* |
 | Índice nacional de `/recomendar` | 752.381 B → **235.787 B** gzip |
 | Índice de búsqueda (8.217 nombres) | 157 KB |
 | Narrativas + noticias (Navarra) | 1,3 MB |
