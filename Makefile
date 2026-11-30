@@ -45,6 +45,12 @@ front-lint: ## Lint + tipos del frontend (en contenedor)
 front-test: ## Tests del frontend (vitest, en contenedor)
 	$(NODE_RUN) sh -c "npm ci --silent && npx vitest run"
 
+equivalencia-datos: ## Compara los ficheros de public/datos con la API en vivo (ADR 0008)
+	docker run --rm --network host --user "$$(id -u):$$(id -g)" -e HOME=/tmp \
+		-e EQUIVALENCIA_API=http://localhost:$${API_PORT:-8010} \
+		-v "$$PWD/frontend":/app -w /app node:22-alpine \
+		sh -c "npm ci --silent && npx vitest run src/equivalencia.test.ts"
+
 front-check: front-lint front-test ## Todas las comprobaciones del frontend
 
 check: lint typecheck test front-check ## Todo lo que valida el CI, en local

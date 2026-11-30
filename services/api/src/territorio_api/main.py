@@ -78,7 +78,7 @@ async def resumen(prov: str | None = None) -> dict:
             SELECT d.cod_municipio AS cod, d.nombre {sel}
             FROM dim_municipio d {extra_join}
             {filtro} {cond}
-            ORDER BY {orden} LIMIT 6
+            ORDER BY {orden}, d.cod_municipio LIMIT 6
         """)  # noqa: S608 — fragmentos literales fijos, `prov` va parametrizado
         async with engine.connect() as conn:
             return (await conn.execute(sql, p)).all()
@@ -282,7 +282,7 @@ async def buscar(q: str, limit: int = 12) -> list[dict]:
                          LATERAL (SELECT f_unaccent(lower(:qq)) AS q) q
                     WHERE f_unaccent(lower(nombre)) LIKE '%' || q.q || '%'
                     ORDER BY (f_unaccent(lower(nombre)) LIKE q.q || '%') DESC,
-                             length(nombre), nombre
+                             length(nombre), nombre, cod_municipio
                     LIMIT :lim
                 """),
                 {"qq": q, "lim": limit},
@@ -400,7 +400,9 @@ async def recomendar(
                 "cambio_pct": r.cambio_pct,
             }
         )
-    candidatos.sort(key=lambda c: c["score"], reverse=True)
+    # Desempate por código (ADR 0008, decisión 4): la consulta no tiene ORDER BY y el
+    # orden de los empates lo decidía el plan de Postgres.
+    candidatos.sort(key=lambda c: (-c["score"], c["cod"]))
     return candidatos[:limit]
 
 
@@ -442,7 +444,7 @@ async def municipio_noticias(cod: str, limit: int = NOTICIAS_LIMITE) -> dict:
                     SELECT titular, medio, url, fecha, tema, signo
                     FROM noticia_municipio
                     WHERE cod_municipio = :cod AND pertenece
-                    ORDER BY fecha DESC NULLS LAST
+                    ORDER BY fecha DESC NULLS LAST, url_sha1
                     LIMIT :limit
                 """),
                 {"cod": cod, "limit": max(1, min(limit, 100))},

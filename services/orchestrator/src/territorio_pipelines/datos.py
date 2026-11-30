@@ -148,8 +148,11 @@ def construir_indice(filas: list[dict]) -> dict[str, Any]:
 _BUSCAR_SQL = """
     SELECT cod_municipio AS cod, nombre, cod_provincia, f_unaccent(lower(nombre)) AS norm
     FROM dim_municipio
-    ORDER BY nombre
+    ORDER BY nombre, cod_municipio
 """
+# El `cod_municipio` final rompe los empates entre homónimos (dos Cabanes, dos Sada, dos
+# Rebollar…), que sin él dejaba al plan de Postgres. Misma regla que la decisión 4 del
+# ADR 0008 para `/recomendar`; ver docs/evaluacion/equivalencia-datos.md.
 
 # Copia de la consulta de `/recomendar`, sin el filtrado ni la puntuación, que pasan al
 # navegador.
@@ -188,7 +191,7 @@ def leer_resumen(conn: Connection, prov: str) -> dict[str, Any]:
             SELECT d.cod_municipio AS cod, d.nombre {sel}
             FROM dim_municipio d {extra_join}
             {filtro} {cond}
-            ORDER BY {orden} LIMIT 6
+            ORDER BY {orden}, d.cod_municipio LIMIT 6
         """  # noqa: S608 — fragmentos literales fijos, `prov` va parametrizado
         return conn.execute(text(sql), p).all()
 
@@ -371,15 +374,15 @@ def leer_todo(conn: Connection) -> dict[str, Any]:
         )
     }
     for cod in cods_noticias:
-        # La misma consulta que el endpoint, municipio a municipio: el orden entre titulares
-        # de la misma fecha lo decide el plan, y así es el mismo plan.
+        # La misma consulta que el endpoint, municipio a municipio. `url_sha1` desempata los
+        # titulares del mismo día, que con LIMIT dejaban al plan decidir cuáles entraban.
         filas = _filas(
             conn,
             """
             SELECT titular, medio, url, fecha, tema, signo
             FROM noticia_municipio
             WHERE cod_municipio = :cod AND pertenece
-            ORDER BY fecha DESC NULLS LAST
+            ORDER BY fecha DESC NULLS LAST, url_sha1
             LIMIT :limit
             """,
             {"cod": cod, "limit": NOTICIAS_LIMITE},
