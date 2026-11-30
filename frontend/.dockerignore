@@ -4,3 +4,4 @@ dist
 # Capas generadas por el pipeline (ADR 0007): se montan en tiempo de ejecución.
 # Sin esto, 26 MB viajan al demonio de Docker en cada build y quedan congelados dentro.
 public/capas
+public/datos

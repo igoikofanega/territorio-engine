@@ -572,3 +572,32 @@ def capas(context: AssetExecutionContext) -> int:
     context.add_output_metadata(result)
     context.log.info(f"capas: {result}")
     return int(result["valores"])
+
+
+@asset(
+    group_name="modelo",
+    deps=[
+        ficha,
+        noticias_etiquetadas,
+        narrativa,
+        indice,
+        prediccion_ml,
+        riesgo,
+        inflexiones,
+        gemelos,
+        aislamiento,
+        piramide,
+    ],
+)
+def datos(context: AssetExecutionContext) -> int:
+    """Lo que servía la API, como ficheros estáticos → /data/datos. ADR 0008.
+
+    Depende de `ficha` y no de las tablas que la ficha resume: la ficha se vuelca tal cual
+    de `ficha_municipio`, así que lo que tiene que estar al día es ese ensamblado.
+    """
+    from .datos import load_datos
+
+    result = load_datos()
+    context.add_output_metadata(result)
+    context.log.info(f"datos: {result}")
+    return int(result["ficheros"])
