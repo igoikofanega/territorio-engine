@@ -21,7 +21,11 @@ Parameters:
     Default: imresamu/postgis:16-3.4
   Repositorio:
     Type: String
-    Default: igoikofanega/territorio-engine
+    # Con «sujeto inmutable», el sub del token de GitHub lleva también los ids numéricos del
+    # dueño y del repositorio: un repo borrado y recreado con el mismo nombre no hereda el
+    # acceso. El prefijo exacto lo da
+    # `gh api repos/OWNER/REPO/actions/oidc/customization/sub` (sub_claim_prefix, sin repo:).
+    Default: igoikofanega@235078127/territorio-engine@1334580860
   LlmBaseUrl:
     Type: String
   LlmModelo:
