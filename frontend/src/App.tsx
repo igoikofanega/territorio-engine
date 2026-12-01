@@ -25,11 +25,10 @@ import Recomendador from "./components/Recomendador";
 import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import { color, combinaCustom, DEMOGRAFIA_COLORES, DEMOGRAFIA_LEYENDA, ESCALAS, indiceDeBucket, INFLEXION_COLORES, INFLEXION_LEYENDA, LISA_COLORES, LISA_LEYENDA, PALETA_CAT, PESOS_DEFECTO, SIN_DATO, tooltip } from "./escalas";
+import { cargarFicha, cargarNarrativa, cargarNoticias, cargarProvincias } from "./datos";
 import { anchuraBanda, cuentaSinSigno, sinSigno } from "./incertidumbre";
 import { anioAnterior, claveCobertura, COBERTURA_VACIA, coberturaDe, municipiosConDato, registraCobertura, siguienteAnio } from "./tiempo";
 import { CLAVES_INDICE, type FichaData, type Modo, type NoticiasData, type NarrativaData, type Pesos, type Prov, type Vista } from "./types";
-
-const API = "/api"; // proxy de Vite → contenedor api (ver vite.config.ts)
 
 // Mapa base. CARTO dejó de servir `basemaps.cartocdn.com` sin clave: quien clonaba el
 // repositorio veía el mapa entero cubierto de marcas "API KEY REQUIRED". El defecto es
@@ -143,7 +142,7 @@ export default function App() {
 
   useEffect(() => {
     if (!codSel) { setFicha(null); return; }
-    fetch(`${API}/municipio/${codSel}`).then((r) => r.json()).then((d: FichaData) => {
+    cargarFicha(codSel).then((d: FichaData) => {
       setFicha(d);
       // Si el municipio está en otra provincia, cambiamos el mapa para que se vea.
       // Forma funcional a propósito: así el efecto no depende de `prov` (solo debe
@@ -157,12 +156,13 @@ export default function App() {
   }, [codSel]);
 
   // Las noticias van en su propia petición: es una capa regional y puede no existir,
-  // así que un fallo suyo no debe dejar la ficha entera sin datos.
+  // así que un fallo suyo no debe dejar la ficha entera sin datos. Fuera de las
+  // provincias con noticias no se pide nada: `provincias.json` dice cuáles son.
   useEffect(() => {
     if (!codSel) { setNoticias(null); return; }
     setNoticias(null);
-    fetch(`${API}/municipio/${codSel}/noticias`)
-      .then((r) => r.json())
+    cargarProvincias()
+      .then((p) => cargarNoticias(codSel, p.noticias))
       .then(setNoticias)
       .catch(() => setNoticias(null));
   }, [codSel]);
@@ -172,14 +172,14 @@ export default function App() {
   useEffect(() => {
     if (!codSel) { setNarrativa(null); return; }
     setNarrativa(null);
-    fetch(`${API}/municipio/${codSel}/narrativa`)
-      .then((r) => r.json())
+    cargarProvincias()
+      .then((p) => cargarNarrativa(codSel, p.noticias))
       .then(setNarrativa)
       .catch(() => setNarrativa(null));
   }, [codSel]);
 
   useEffect(() => {
-    fetch(`${API}/provincias`).then((r) => r.json()).then(setProvincias).catch(() => {});
+    cargarProvincias().then((p) => setProvincias(p.provincias)).catch(() => {});
   }, []);
 
   // Geometría de la provincia + valores de la capa (ADR 0007). La geometría se cachea:

@@ -21,7 +21,6 @@ build: ## Reconstruye las imágenes
 	docker compose build
 
 test: ## Tests de los servicios Python
-	cd services/api && uv run pytest -q
 	cd services/orchestrator && uv run pytest -q
 
 lint: ## Lint del monorepo (ruff)
@@ -33,7 +32,6 @@ fmt: ## Formatea el código
 	uvx ruff@0.16.3 check --fix .
 
 typecheck: ## Comprobación de tipos (mypy) de los servicios Python
-	cd services/api && uv run mypy
 	cd services/orchestrator && uv run mypy
 
 front-build: ## Build de producción (temporal, para medir tamaño de bundle)
@@ -150,6 +148,9 @@ similares: ## 'Pueblos como el tuyo' (vecinos en features) → similar_municipio
 
 ficha: ## Materializa la ficha completa de cada municipio → ficha_municipio (ADR 0006)
 	docker compose run --rm orchestrator uv run dagster asset materialize --select ficha -m territorio_pipelines.definitions
+
+datos: ## Genera fichas, resúmenes e índices como ficheros → frontend/public/datos (ADR 0008)
+	docker compose run --rm orchestrator uv run dagster asset materialize --select datos -m territorio_pipelines.definitions
 
 capas: ## Genera las capas del mapa como ficheros → frontend/public/capas (ADR 0007)
 	docker compose run --rm orchestrator uv run dagster asset materialize --select capas -m territorio_pipelines.definitions

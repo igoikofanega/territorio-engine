@@ -26,6 +26,8 @@ dist/
 
 # Capas del mapa generadas por el pipeline (ADR 0007). ~31 MB.
 frontend/public/capas/
+# Lo que servía la API, generado por `make datos` (ADR 0008). ~21 MB.
+frontend/public/datos/
 
 # Env
 .env

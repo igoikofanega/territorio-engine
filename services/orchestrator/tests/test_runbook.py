@@ -39,7 +39,20 @@ def test_la_carga_documenta_make_capas():
 
 def test_la_carga_documenta_make_ficha():
     assert "make ficha" in _seccion_de_carga(), (
-        "sin `make ficha` una instalación limpia deja /municipio/{cod} en 404"
+        "sin `make ficha`, `make datos` no tiene fichas que exportar"
+    )
+
+
+def test_la_carga_documenta_make_datos():
+    """Sin `make datos` no hay ficha, buscador, resumen ni recomendador (ADR 0008).
+
+    Y en el orden correcto: `datos` vuelca `ficha_municipio`, así que ejecutarlo antes de
+    `make ficha` exporta la ficha vieja —o ninguna en una instalación limpia—.
+    """
+    seccion = _seccion_de_carga()
+    assert "make datos" in seccion, "sin `make datos` la aplicación no tiene qué leer"
+    assert seccion.index("make ficha") < seccion.index("make datos"), (
+        "`make datos` exporta la ficha: tiene que ir después de `make ficha`"
     )
 
 
@@ -70,7 +83,13 @@ def test_el_frontend_monta_las_capas_en_vez_de_hornearlas():
     )
 
 
+def test_el_frontend_monta_los_datos_en_vez_de_hornearlos():
+    """Mismo motivo que las capas: sin montaje, `make datos` no cambia lo que se ve."""
+    assert "./frontend/public/datos:/app/public/datos" in _compose()
+
+
 def test_las_capas_no_entran_en_el_contexto_de_build_del_frontend():
-    """26 MB generados no tienen por qué viajar al demonio de Docker en cada build."""
+    """~63 MB generados no tienen por qué viajar al demonio de Docker en cada build."""
     ignorados = (_README.parent / "frontend" / ".dockerignore").read_text(encoding="utf-8")
     assert "public/capas" in ignorados
+    assert "public/datos" in ignorados

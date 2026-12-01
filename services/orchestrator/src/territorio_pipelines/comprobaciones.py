@@ -20,7 +20,7 @@ from dagster import AssetCheckResult, AssetCheckSeverity, asset_check
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from .assets import capas, dim_municipio, ficha, padron
+from .assets import capas, datos, dim_municipio, ficha, padron
 
 #: Municipios de España según el IGN, que es la fuente de `dim_municipio`. La cifra se
 #: mueve poco (fusiones muy ocasionales), así que una desviación grande delata una carga
@@ -197,13 +197,13 @@ def ningun_anio_pierde_cobertura() -> AssetCheckResult:
 def ficha_completa() -> AssetCheckResult:
     """Todos los municipios tienen ficha, y la ficha no se ha quedado atrás de la matriz.
 
-    Desde el ADR 0006 la API no tiene ruta de respaldo: un municipio sin ficha es un 404 en
-    la aplicación, no una consulta más lenta. Esta comprobación es lo que convierte ese 404
-    en un fallo del pipeline, que es donde se puede ver.
+    La ficha no tiene ruta de respaldo (ADR 0006): un municipio sin ficha acaba siendo un
+    fichero que falta en la aplicación (ADR 0008), no una consulta más lenta. Esta
+    comprobación es lo que convierte ese hueco en un fallo del pipeline, donde se ve.
 
     La segunda mitad vigila lo contrario, que es más difícil de notar: una ficha que existe
     pero está vieja. Si alguien recarga el padrón con un año nuevo y se olvida de
-    `make ficha`, las 8.217 fichas siguen ahí y la API sirve indefinidamente la serie del
+    `make ficha`, las 8.217 fichas siguen ahí y se sirve indefinidamente la serie del
     año anterior, con el índice y la predicción ya recalculados en la base pero no en el
     documento. Contar fichas no lo vería.
 
@@ -301,6 +301,70 @@ def capas_completas() -> AssetCheckResult:
     )
 
 
+@asset_check(asset=datos, blocking=True)
+def datos_completos() -> AssetCheckResult:
+    """Están todos los ficheros que sustituyen a la API, y no se han quedado atrás.
+
+    Desde el ADR 0008 no hay API a la que caer: una ficha que falta es una pantalla rota.
+    La frescura se mira como en `ficha_completa`, pero sobre los ficheros: si se rehace la
+    ficha con un año nuevo y se olvida `make datos`, la tabla está al día y lo servido no.
+    """
+    import json
+
+    from .datos import DESTINO, PROVINCIAS_NOTICIAS
+    from .db import engine
+
+    cods = _valores(engine, "SELECT cod_municipio FROM dim_municipio")
+    provs = _valores(engine, "SELECT DISTINCT cod_provincia FROM dim_municipio")
+    de_noticias = [c for c in cods if c[:2] in PROVINCIAS_NOTICIAS]
+
+    faltan = [
+        r
+        for r in (
+            ["provincias.json", "buscar.json", "indice.json"]
+            + [f"ficha/{c}.json" for c in cods]
+            + [f"resumen/{p}.json" for p in provs]
+            + [f"noticias/{c}.json" for c in de_noticias]
+            + [f"narrativa/{c}.json" for c in de_noticias]
+        )
+        if not (DESTINO / r).is_file()
+    ]
+
+    anio_tabla = _uno(
+        engine,
+        """
+        SELECT coalesce(max((e->>'anio')::int), 0)
+        FROM ficha_municipio, jsonb_array_elements(doc->'serie') e
+        """,
+    )
+    anio_ficheros = 0
+    for c in cods:
+        ruta = DESTINO / "ficha" / f"{c}.json"
+        if ruta.is_file():
+            serie = json.loads(ruta.read_text(encoding="utf-8")).get("serie") or []
+            anio_ficheros = max([anio_ficheros, *(e["anio"] for e in serie)])
+    rancios = anio_ficheros < anio_tabla
+
+    problemas = []
+    if faltan:
+        problemas.append(f"{len(faltan)} ficheros ausentes (p. ej. {faltan[0]})")
+    if rancios:
+        problemas.append(
+            f"ficheros rancios: la ficha llega a {anio_tabla} y lo servido a "
+            f"{anio_ficheros}. Falta un `make datos`."
+        )
+    return AssetCheckResult(
+        passed=not problemas,
+        severity=AssetCheckSeverity.ERROR,
+        description="; ".join(problemas) or f"{len(cods)} fichas y {len(provs)} resúmenes al día",
+        metadata={
+            "ausentes": len(faltan),
+            "anio_tabla": anio_tabla,
+            "anio_ficheros": anio_ficheros,
+        },
+    )
+
+
 COMPROBACIONES = [
     codigos_de_municipio_bien_formados,
     el_censo_de_municipios_esta_completo,
@@ -309,4 +373,5 @@ COMPROBACIONES = [
     ningun_anio_pierde_cobertura,
     ficha_completa,
     capas_completas,
+    datos_completos,
 ]

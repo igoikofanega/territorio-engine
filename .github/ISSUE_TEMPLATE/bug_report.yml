@@ -8,8 +8,7 @@ body:
     attributes:
       label: Servicio afectado
       options:
-        - api (FastAPI)
-        - orchestrator (Dagster / ingesta / ML)
+        - orchestrator (Dagster / ingesta / ML / ficheros de datos)
         - frontend (React)
         - db (PostGIS / migraciones)
         - mlflow
@@ -33,8 +32,8 @@ body:
       placeholder: |
         1. make up
         2. make migrate && make ingest-municipios
-        3. curl 'http://localhost:8000/municipio/31201'
-        4. Devuelve 500
+        3. make ficha && make datos
+        4. La ficha de 31201 sale vacía en http://localhost:5173
     validations:
       required: true
 

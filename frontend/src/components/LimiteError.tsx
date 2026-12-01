@@ -36,9 +36,9 @@ export default class LimiteError extends Component<
         <div className="panel" style={{ padding: 20, maxWidth: 560 }}>
           <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>No se ha podido pintar {this.props.que}</h2>
           <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--text-2)", lineHeight: 1.5 }}>
-            El resto del panel sigue funcionando. Si acabas de cambiar la API, lo más
-            probable es que el contenedor esté sirviendo una versión anterior a esta
-            interfaz.
+            El resto del panel sigue funcionando. Si acabas de cambiar el pipeline, lo
+            más probable es que los ficheros sean anteriores a esta interfaz: regenéralos
+            con <span className="mono">make datos</span>.
           </p>
           <div
             className="mono"

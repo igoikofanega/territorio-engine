@@ -1,8 +1,8 @@
 """Informe narrativo municipal con grounding determinista.
 
 Genera 120-180 palabras desde los datos ya calculados de la ficha del municipio. Se
-precalcula offline en un asset de Dagster y se persiste, de modo que la API sigue siendo
-estrictamente de lectura.
+precalcula offline en un asset de Dagster y se persiste; `make datos` la vuelca a los
+ficheros que lee la aplicación (ADR 0008). Nada se genera en tiempo de petición.
 
 **Grounding con tres candados deterministas, cero LLM-judge:**
 1. Cifras: se extraen los números del texto y cada uno debe existir en el JSON de entrada.

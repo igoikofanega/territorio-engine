@@ -1,43 +1,47 @@
 # Arquitectura
 
-## Topología MVP (4 servicios)
+## Topología (4 servicios, sin API)
 
 ```
         ┌──────────────┐   React + Vite (mapa)
-        │  frontend    │   :5173 — en local habla directo a la API
-        └──────┬───────┘
-               │ HTTP
-        ┌──────▼───────┐   FastAPI + async SQLAlchemy + asyncpg
-        │     api      │   :8000 — SOLO lectura (sin cálculo de geometría)
-        └──────┬───────┘
-        ┌──────▼───────┐   PostgreSQL + PostGIS
-        │     db       │   :5432 — matriz + geometrías
-        └──────▲───────┘   (Alembic para migraciones)
-               │ escribe
+        │  frontend    │   :5173 — solo lee ficheros estáticos
+        └──────▲───────┘
+               │ lee public/capas/ y public/datos/   (en AWS: S3 + CloudFront)
+        ┌──────┴───────┐
+        │  ficheros    │   ~63 MB de JSON: capas del mapa, fichas, resúmenes,
+        │  estáticos   │   índices de búsqueda y de recomendación
+        └──────▲───────┘
+               │ escribe (make capas · make datos)
         ┌──────┴───────┐   Dagster (assets)
-        │ orchestrator │   :3000 — ingesta → matriz → entrena modelo
-        └──────┬───────┘   (MLflow file-based al principio)
-               │ aterriza crudo
-        ┌──────▼───────┐
-        │  raw/ (vol)  │   landing zone inmutable (→ MinIO/S3 en el futuro)
+        │ orchestrator │   :3010 — ingesta → matriz → modelos → ficheros
+        └──┬───────▲───┘
+           │       │ lee y escribe            ┌──────────┐
+           │  ┌────┴─────────┐                │  mlflow  │ :5055
+           │  │     db       │  PostGIS       └──────────┘
+           │  └──────────────┘  matriz + geometrías (Alembic)
+           │ aterriza crudo
+        ┌──▼───────────┐
+        │  raw/ (vol)  │   landing zone inmutable
         └──────────────┘
 ```
 
+Postgres es una herramienta del pipeline, no del runtime: la aplicación no lo toca. Ver
+[ADR 0008](adr/0008-sin-api.md).
+
 ## Reglas duras
-- **Los JOIN espaciales se precalculan offline** en pipelines de Dagster y se
-  persisten. La API nunca calcula geometría en tiempo de petición: solo aplica
-  `ST_AsGeoJSON` sobre geometría ya simplificada.
-  Los JOIN por clave con índice sobre `(cod_municipio, anio)` sí ocurren en tiempo de
-  petición y no son un problema medido. Las vistas materializadas quedan como
-  optimización para cuando haya que servir el coroplético nacional completo en lugar de
-  una provincia (ver [ADR 0004](adr/0004-alcance-y-arquitectura-reales.md)).
+- **Todo se precalcula offline** en pipelines de Dagster y se escribe como fichero. Nada
+  se calcula en tiempo de petición, porque no hay nadie que atienda peticiones. Las dos
+  operaciones con lógica —buscar un municipio y recomendar dónde vivir— corren en el
+  navegador sobre índices que exporta el pipeline (`frontend/src/datos.ts`), y se
+  comprobó que dan exactamente lo que daba la API
+  ([informe](evaluacion/equivalencia-datos.md)).
 - Toda ingesta **aterriza el crudo en `raw/` antes de transformar** y valida esquema.
 - Python con **uv**; cada servicio es una imagen Docker independiente.
 
 ## Crece por fases (no implementar antes de tiempo)
-- **Fase deploy:** estático en S3 + CloudFront, API en Lambda sobre DynamoDB, y el
-  pipeline como tarea Fargate de una hora al día que levanta su propio Postgres+PostGIS
-  efímero. Ver [despliegue-aws.md](despliegue-aws.md).
+- **Fase deploy:** estático en S3 + CloudFront, y el pipeline como tarea Fargate de una
+  hora al día que levanta su propio Postgres+PostGIS efímero y sube los ficheros. Sin
+  Lambda ni DynamoDB desde el ADR 0008. Ver [despliegue-aws.md](despliegue-aws.md).
   > **Nota (2026-09-23):** la redacción original decía «Traefik/Nginx como gateway + paso a
   > AWS ECS». Al costearlo, ECS + ALB sale a ~106 $/mes —solo el balanceador son 24 $— para
   > publicar un servicio que casi nunca recibe tráfico. La alternativa de arriba cuesta

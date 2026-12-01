@@ -10,7 +10,7 @@
 ## Cómo verificarlo
 
 <!-- Los comandos exactos. Recuerda que el rebuild es por servicio:
-     docker compose up --build -d api -->
+     docker compose up --build -d orchestrator -->
 
 ```bash
 

@@ -26,17 +26,6 @@ services:
       timeout: 5s
       retries: 10
 
-  api:
-    build: ./services/api
-    restart: unless-stopped
-    environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://territorio:territorio@db:5432/territorio}
-    ports:
-      - "${API_PORT:-8000}:8000"
-    depends_on:
-      db:
-        condition: service_healthy
-
   orchestrator:
     build: ./services/orchestrator
     restart: unless-stopped
@@ -70,6 +59,8 @@ services:
       # Las capas del mapa (ADR 0007). Se escriben aquí y Vite las sirve en /capas/*,
       # el mismo camino que tendrán en S3. Ignorado por git: son ~31 MB generados.
       - ./frontend/public/capas:/data/capas
+      # Lo que servía la API (ADR 0008): fichas, resúmenes, índices de búsqueda.
+      - ./frontend/public/datos:/data/datos
       - dagster_home:/dagster_home
     depends_on:
       db:
@@ -96,10 +87,9 @@ services:
       # lo que ve el navegador, y la imagen que publica el CI —construida desde un
       # checkout limpio, donde public/capas está en .gitignore— saldría con el mapa vacío.
       - ./frontend/public/capas:/app/public/capas
+      - ./frontend/public/datos:/app/public/datos
     ports:
       - "${FRONTEND_PORT:-5173}:5173"
-    depends_on:
-      - api
 
 volumes:
   db_data:

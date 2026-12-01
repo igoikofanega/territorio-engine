@@ -1,10 +1,8 @@
 """Código INE de provincia (2 díg) → nombre oficial.
 
-Copia de `territorio_api.constants.PROVINCIAS`. Los dos servicios son imágenes
-independientes, sin paquete común, y la ficha materializada (ADR 0006) guarda el
-nombre ya resuelto, así que el orchestrator necesita el mapeo.
-
-`tests/test_provincias.py` impide que las dos copias diverjan.
+La única copia desde el ADR 0008: la ficha, el resumen, el buscador y el recomendador
+llevan el nombre ya resuelto en sus ficheros. Hasta entonces la API tenía otra igual, y un
+test impedía que divergieran.
 """
 
 PROVINCIAS: dict[str, str] = {

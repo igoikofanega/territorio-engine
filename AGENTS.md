@@ -26,13 +26,17 @@ Alma: bien público / civic tech.
 4. **Honestidad sobre los datos.** Marca con flags lo imputado/enmascarado/estimado.
    `cod_municipio` es **texto de 5 dígitos** (ceros a la izquierda importan).
 
-## Arquitectura (5 servicios)
+## Arquitectura (4 servicios)
 Ver detalle en [`docs/architecture.md`](docs/architecture.md).
-- **db** PostgreSQL+PostGIS · **api** FastAPI async (solo lectura) ·
-  **orchestrator** Dagster (único que escribe) · **mlflow** tracking · **frontend** React+Vite.
-- Regla dura: **los JOIN espaciales se precalculan offline** en pipelines. La API no
-  calcula geometría en tiempo de petición: solo `ST_AsGeoJSON` sobre geometría ya
-  simplificada. (No hay vistas materializadas; ver [ADR 0004](docs/adr/0004-alcance-y-arquitectura-reales.md).)
+- **db** PostgreSQL+PostGIS · **orchestrator** Dagster (único que escribe) ·
+  **mlflow** tracking · **frontend** React+Vite.
+- **No hay API** ([ADR 0008](docs/adr/0008-sin-api.md)). El orchestrator escribe ficheros
+  estáticos en `frontend/public/capas/` (`make capas`, ADR 0007) y `frontend/public/datos/`
+  (`make datos`), y el navegador solo lee eso: es lo mismo que se sube a S3. Postgres es
+  una herramienta del pipeline, no del runtime.
+- Regla dura: **todo se precalcula offline**. Nada se calcula en tiempo de petición. Las
+  dos operaciones con lógica (buscar y recomendar) corren en el navegador sobre índices
+  que exporta el pipeline (`frontend/src/datos.ts`).
 
 ## Modelo de datos
 Especificación completa en [`docs/matrix-spec.md`](docs/matrix-spec.md).

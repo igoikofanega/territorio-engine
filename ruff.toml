@@ -1,7 +1,7 @@
 # Configuración de lint + formato para todo el monorepo Python.
 target-version = "py312"
 line-length = 100
-src = ["services/api/src", "services/orchestrator/src"]
+src = ["services/orchestrator/src"]
 
 [lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
@@ -10,4 +10,4 @@ select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
 ignore = []
 
 [lint.isort]
-known-first-party = ["territorio_api", "territorio_pipelines"]
+known-first-party = ["territorio_pipelines"]

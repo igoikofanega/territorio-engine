@@ -364,8 +364,9 @@ def load_fichas() -> dict[str, int]:
     """Materializa las fichas de todos los municipios. Nunca deja la tabla vacía.
 
     Upsert más borrado de huérfanas en una transacción, no TRUNCATE + INSERT: desde el
-    ADR 0006 la API no tiene ruta de respaldo, así que una tabla vacía es la aplicación
-    caída, y el TRUNCATE deja una ventana en la que lo está.
+    ADR 0006 la ficha no tiene ruta de respaldo, y `make datos` vuelca esta tabla a los
+    ficheros que sirve la aplicación (ADR 0008): una tabla vacía en el momento del volcado
+    es la aplicación caída, y el TRUNCATE deja una ventana en la que lo estaría.
     """
     from .db import engine
 

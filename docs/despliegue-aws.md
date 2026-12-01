@@ -1,9 +1,14 @@
 # Despliegue en AWS — servicios y coste
 
 - **Estado:** valoración, sin decisión tomada
-- **Fecha:** 2026-09-23
+- **Fecha:** 2026-09-23 · **revisada** 2026-11-30 tras el [ADR 0008](adr/0008-sin-api.md)
 - **Región de referencia:** `eu-west-1` (Irlanda)
-- **Recomendación:** escenario **B-cero**, ≈ 4,25 $/mes
+- **Recomendación:** escenario **B-cero**, ≈ 3,37 $/mes
+
+> **Revisión del 2026-11-30.** Desde el ADR 0008 la aplicación no tiene API: todo lo que
+> lee son ficheros que escribe el pipeline. B-cero pierde la Lambda y DynamoDB y queda en
+> S3 + CloudFront + una tarea Fargate diaria. Las secciones 4, 5 y 8 están reescritas; la 3
+> se conserva como el diagnóstico que llevó hasta aquí.
 
 Esta nota responde a dos preguntas: qué servicios de AWS haría falta para subir la
 plataforma, y cuánto costaría. Revisa lo que [architecture.md](architecture.md) dejaba
@@ -34,7 +39,7 @@ escala a cero es lo primero que mira cualquiera que haya pagado una factura de A
 | Servicio | Qué es | RAM | Perfil |
 |---|---|---:|---|
 | `db` | PostGIS 16 · 180 MB de datos (`dim_municipio` = 80 MB de geometrías) | 143 MB | 24/7 en local, un solo escritor |
-| `api` | FastAPI async, solo lectura | 75 MB | 24/7, sin estado |
+| `api` | ~~FastAPI async, solo lectura~~ — **retirada** (ADR 0008) | 75 MB | — |
 | `orchestrator` | Dagster, 2 schedules diarios (9:00 y 10:00) | 893 MB | ráfagas: clima ~20 min, GDELT ~4 h |
 | `mlflow` | Tracking + registro, SQLite sobre volumen | 801 MB | consulta ocasional |
 | `frontend` | React + Leaflet, hoy con `npm run dev` | 84 MB | estático en realidad (`dist` = 396 KB) |
@@ -87,19 +92,21 @@ edad de la cuenta:
 | Lambda | 1 M peticiones + 400.000 GB-segundo/mes |
 | DynamoDB | 25 GB de almacenamiento |
 
-**El proyecto cabe entero dentro de esas tres líneas.** Diseñar contra la cuota permanente
-—y no contra el crédito de bienvenida— es lo que hace que la factura siga siendo la misma
-al séptimo mes.
+**El proyecto cabe entero dentro de la primera línea** (desde el ADR 0008 ya no usa
+Lambda ni DynamoDB). Diseñar contra la cuota permanente —y no contra el crédito de
+bienvenida— es lo que hace que la factura siga siendo la misma al séptimo mes.
 
 ## 4. Escenario recomendado: B-cero
 
 **La idea que lo desbloquea: la base de datos deja de ser una dependencia de runtime y pasa
-a ser un artefacto de build.**
+a ser un artefacto de build.** Y desde el ADR 0008, la aplicación entera también: no hay
+nada que atienda peticiones, solo ficheros.
 
 Postgres + PostGIS corre como contenedor *dentro* de la tarea Fargate del pipeline: carga un
-dump desde S3 al arrancar, calcula, y vuelca el resultado a tres destinos —las 24 capas
-gzip a S3, los 8.217 documentos municipales a DynamoDB, y el dump actualizado de vuelta a
-S3— y muere con la tarea. Las 23 horas restantes no hay ninguna base de datos encendida.
+dump desde S3 al arrancar, calcula, sube a S3 lo que la aplicación lee —las capas del mapa
+(`make capas`) y las fichas, resúmenes e índices (`make datos`), unos 63 MB— más el dump
+actualizado, y muere con la tarea. Las 23 horas restantes no hay ninguna base de datos ni
+ningún proceso encendido.
 
 Esto no es un atajo, y la justificación ya está escrita en el
 [ADR 0003](adr/0003-architecture-topology.md): **el crudo es inmutable y aterriza en `raw/`
@@ -112,47 +119,54 @@ cómputo.
 | Concepto | Cálculo | $/mes |
 |---|---|---:|
 | Fargate ARM 2 vCPU / 4 GB · pipeline ~1 h/día | (2×0,03238 + 4×0,00356) × 30 | 2,37 |
-| DynamoDB · reescritura diaria de 8.217 ítems | 1,23 M WRU × 0,705 $/M | 0,87 |
 | Route 53 · zona alojada | — | 0,50 |
 | CloudWatch Logs · retención 7 días | — | ~0,30 |
 | ECR · imagen del pipeline | ~1,5 GB × 0,10 | 0,15 |
-| S3 · front + capas + `raw/` ≈ 2 GB | 2 × 0,023 | 0,05 |
-| Lambda API (ARM, tras Function URL) | dentro de 1 M peticiones/mes | 0,00 |
+| S3 · front + capas + datos + `raw/` + dump ≈ 2 GB | 2 × 0,023 | 0,05 |
+| S3 · subida diaria, solo lo que cambió | ver nota | ~0,00 |
 | CloudFront | dentro de 1 TB + 10 M peticiones/mes | 0,00 |
-| DynamoDB · almacenamiento (8.217 × ~4,6 KB ≈ 38 MB) | dentro de 25 GB | 0,00 |
-| **Total** | | **≈ 4,24** |
+| **Total** | | **≈ 3,37** |
 
 Más el dominio: 12–15 $ al año si se quiere nombre propio.
+
+> **La trampa de los PUT.** Son ~10.000 ficheros (8.818 de datos y 1.188 de capas). Subirlos
+> todos cada día son ~300.000 PUT al mes, unos **1,50 $** a 0,005 $ por millar: casi la mitad
+> de la factura, por reescribir ficheros idénticos. Con 24 capas era despreciable; con un
+> fichero por municipio no lo es. El remedio es que el pipeline no reescriba un fichero cuyo
+> contenido no cambia (así conserva su fecha) y subir con `aws s3 sync`, que entonces solo
+> sube lo modificado. Está en el paso 1 de la sección 8.
+> *(Tarifa de PUT no verificada contra el Price List API.)*
 
 ### Topología
 
 ```
-   CloudFront ──┬── S3           /          → frontend compilado
-                │                /capas/*   → 24 GeoJSON gzip, estáticos
-                └── Lambda URL   /api/*     → lecturas por clave
-                                    │
-                                    └── DynamoDB   (8.217 documentos municipales)
+   CloudFront ─── S3   /           → frontend compilado (npm run build)
+                       /capas/*    → capas del mapa, gzip
+                       /datos/*    → fichas, resúmenes, índices de búsqueda y recomendación
 
    EventBridge Scheduler ──► Fargate (1 h/día)
                                  ├── Dagster + Postgres/PostGIS efímero
                                  ├── lee  s3://…/dump.sql  y  s3://…/raw/
-                                 └── escribe capas, DynamoDB y dump
+                                 └── escribe capas/, datos/ y el dump
 ```
 
 ### Lo que se gana además del precio
 
-- `/municipio/{cod}` pasa de 19 idas y vueltas a un `GetItem`.
+- **Lo que corre en local es lo que se despliega.** No hay una capa que solo exista en AWS
+  ni una que solo exista en local: el navegador lee los mismos ficheros en los dos sitios.
+- Ninguna superficie de ataque en runtime: no hay servidor, ni base de datos expuesta, ni
+  credenciales en el camino de una petición.
 - No hay VPC que mantener, ni NAT Gateway, ni grupos de seguridad que revisar.
-- El coste no crece con las visitas hasta el primer millón de peticiones al mes.
+- El coste no crece con las visitas hasta 10 millones de peticiones al mes.
+
+El precio, dicho en el ADR 0008: el proyecto deja de tener una API que enseñar.
 
 ## 5. Mapeo de servicios
 
 | Hoy | En AWS | Notas |
 |---|---|---|
-| `frontend` | S3 + CloudFront | Build estático |
-| capas `.geojson` | S3 + CloudFront | Precalculadas por el pipeline, `Content-Encoding: gzip` |
-| `api` | Lambda (ARM) + Function URL | Tras CloudFront; sin API Gateway, que cobra 1,11 $/M |
-| lecturas por municipio | DynamoDB | Clave de partición `cod_municipio` |
+| `frontend` | S3 + CloudFront | `npm run build`; hoy la imagen corre `npm run dev` |
+| `public/capas/`, `public/datos/` | S3 + CloudFront | Escritos por el pipeline, `Content-Encoding: gzip` |
 | `db` | Contenedor efímero en la tarea del pipeline | Dump en S3 entre ejecuciones |
 | `orchestrator` | ECS Fargate + EventBridge Scheduler | Tarea efímera, una al día |
 | `raw/` | S3 | 659 MB de landing zone inmutable |
@@ -165,7 +179,7 @@ Más el dominio: 12–15 $ al año si se quiere nombre propio.
 
 > **No hace falta NAT Gateway.** Ronda los 35 $/mes solo por existir, más coste por GB
 > procesado. En B-cero ni siquiera hay VPC propia que lo justifique.
-> *(Única tarifa de esta nota no verificada contra el Price List API.)*
+> *(Tarifa no verificada contra el Price List API.)*
 
 ## 6. Otros escenarios, como referencia
 
@@ -229,12 +243,16 @@ pasara a producción real; caro para lo que es.
 
 **DynamoDB *junto a* RDS.** Primera versión de esta nota. Ahorra ~11 $/mes pero obliga a
 mantener dos modelos de datos para lo mismo, y no tiene respuesta a «¿por qué dos motores?».
-Un servicio sin justificación en el diagrama resta más de lo que suma. En B-cero DynamoDB sí
-se sostiene solo, porque no hay una base relacional al lado sirviendo lo mismo.
+Un servicio sin justificación en el diagrama resta más de lo que suma.
 
-**API Gateway delante de Lambda.** 1,11 $ por millón de peticiones. Una Function URL detrás
-de CloudFront hace el mismo trabajo por cero, y aquí no hace falta nada de lo que API
-Gateway añade (autorizadores, planes de uso, cuotas por cliente).
+**Lambda + DynamoDB para la ficha** (la versión de B-cero del 23-09-2026). Se sostenía
+porque quedaban endpoints que leían por clave. El ADR 0008 midió que todo lo que servían
+cabía en ficheros estáticos —incluido `/recomendar`, que es una media ponderada sobre
+8.114 filas— y que el navegador lo hace en milisegundos. Una Lambda que solo devuelve un
+documento que podría estar en S3 es una pieza que mantener sin nada a cambio.
+
+**API Gateway delante de Lambda.** 1,11 $ por millón de peticiones. Descartada ya cuando
+había Lambda; sin Lambda, no hay nada delante de lo que ponerla.
 
 **Aurora Serverless v2.** 0,14 $/ACU-hora. Una hora diaria a 2 ACU son 8,40 $/mes, más caro
 que la RDS parada del escenario B y mucho más que el Postgres efímero de B-cero.
@@ -257,22 +275,18 @@ estático — que aquí, con las capas fuera de la API, es casi todo.
 
 ## 8. Qué hacer antes de tocar AWS
 
-En este orden. Los cuatro primeros mejoran también el desarrollo en local, así que no son
-trabajo tirado si el despliegue se retrasa.
+Los tres primeros puntos de la versión anterior de esta lista ya están hechos: las capas
+son ficheros (ADR 0007), la ficha está materializada (ADR 0006) y `/recomendar` corre en el
+navegador sobre un índice estático (ADR 0008). Queda:
 
-1. **Publicar las 24 capas como ficheros gzip desde el pipeline.** Un asset más de Dagster,
-   en la misma línea que la regla de precalcular los JOIN espaciales offline. 12 MB →
-   4,1 MB, y hasta ~2 MB recortando coordenadas a cinco decimales.
-2. **Materializar el documento por municipio.** Las 19 consultas de `/municipio/{cod}` pasan
-   a ser un asset que escribe un documento por municipio. En local puede ser una columna
-   `JSONB`; en AWS, un ítem de DynamoDB. Mismo asset, dos destinos.
-3. **Resolver `/recomendar`.** Es el único endpoint que escanea las 8.217 filas nacionales y
-   filtra en Python. En DynamoDB sería un `Scan` por petición: barato (~0,00004 $) pero
-   flojo de defender. Mejor guardar el índice nacional como un objeto comprimido en S3
-   (~200 KB) que la Lambda lee y filtra en memoria.
-4. **Compilar el frontend y hacer configurable la base de la API.** `npm run build` en lugar
-   de `npm run dev`, y `API` desde variable de entorno en lugar del `/api` fijo.
-5. **Terraform o CDK para todo lo anterior, y GitHub Actions con OIDC** contra AWS, sin
+1. **No reescribir los ficheros que no cambian.** `escribir()` (en `capas_io.py` y
+   `datos.py`) compara con lo que hay en disco y no toca un fichero idéntico. Sin eso, la
+   subida diaria cuesta ~1,50 $/mes en PUT (sección 4).
+2. **Compilar el frontend.** `npm run build` en lugar de `npm run dev`. Ya no hay base de
+   API que configurar.
+3. **Comprimir al subir.** `Content-Encoding: gzip` en los JSON: las fichas pasan de 37,6 MB
+   a 12,5 MB y el índice de recomendación de 682 KB a 216 KB.
+4. **Terraform o CDK para todo lo anterior, y GitHub Actions con OIDC** contra AWS, sin
    claves de acceso guardadas en el repositorio. Es la parte que no se puede improvisar en
    una entrevista, y no cuesta dinero.
 
@@ -294,6 +308,8 @@ trabajo tirado si el despliegue se retrasa.
   `eu-west-1` y `eu-south-2`; versiones del 11 al 22-09-2026.
 - **Free tier:** anuncio de AWS del 15-07-2025 (créditos y plan de 6 meses) y cuotas
   permanentes de CloudFront, Lambda y DynamoDB, verificadas en septiembre de 2026.
+- **Revisión del 2026-11-30:** tamaños de `public/datos/` y `public/capas/` medidos sobre lo
+  que genera el pipeline; ver [equivalencia-datos.md](evaluacion/equivalencia-datos.md).
 - **Medidas del proyecto:** `docker stats`, `docker system df -v`, `pg_database_size`,
   `pg_total_relation_size` y `curl` contra la API, el 23-09-2026.
-- **Sin verificar:** la tarifa de NAT Gateway (§5).
+- **Sin verificar:** la tarifa de NAT Gateway (§5) y la de PUT de S3 (§4).

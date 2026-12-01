@@ -38,7 +38,7 @@ export function limpiarCache(): void {
   valCache.clear();
 }
 
-async function traer<T>(url: string, queEs: string): Promise<T> {
+export async function traer<T>(url: string, queEs: string): Promise<T> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`No se pudo cargar ${queEs} (HTTP ${r.status})`);
   // Comprobar `r.ok` no basta: el servidor de desarrollo de Vite tiene fallback de SPA y
@@ -56,7 +56,7 @@ async function traer<T>(url: string, queEs: string): Promise<T> {
  *  Sin el desalojo, un fallo de red transitorio envenena la clave para siempre: volver a
  *  esa capa re-lanza el mismo rechazo sin reintentar, y la única salida es recargar.
  */
-function cacheado<T>(cache: Map<string, Promise<T>>, clave: string, crear: () => Promise<T>) {
+export function cacheado<T>(cache: Map<string, Promise<T>>, clave: string, crear: () => Promise<T>) {
   let p = cache.get(clave);
   if (!p) {
     p = crear().catch((e: unknown) => {

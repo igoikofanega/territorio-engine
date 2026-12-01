@@ -11,16 +11,6 @@
 version: 2
 updates:
   - package-ecosystem: "uv"
-    directory: "/services/api"
-    schedule:
-      interval: "weekly"
-    groups:
-      api:
-        patterns: ["*"]
-    commit-message:
-      prefix: "chore(deps)"
-
-  - package-ecosystem: "uv"
     directory: "/services/orchestrator"
     schedule:
       interval: "weekly"
@@ -69,7 +59,6 @@ updates:
 
   - package-ecosystem: "docker"
     directories:
-      - "/services/api"
       - "/services/orchestrator"
       - "/services/mlflow"
       - "/frontend"
