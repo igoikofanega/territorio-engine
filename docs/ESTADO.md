@@ -86,6 +86,11 @@ solo S3 + CloudFront + una tarea Fargate diaria, y la sección 8 lo parte en dos
   `make tarea`, `main` tiene que estar subido: la tarea usa la imagen `:latest` de GHCR, y
   hasta entonces esa imagen no trae ni `tarea_diaria.py` ni `pg_dump` 16.
 
+**⚠ La cuenta de AWS está en el plan gratuito y se suspende el 2026-12-24** (128 $ de
+crédito el 2026-12-01). Si no pasa al plan de pago antes, la web y la tarea dejan de
+funcionar. Hay un presupuesto `territorio-mensual` (5 $) con avisos por correo. Ver la
+sección 8 de `despliegue-aws.md`.
+
 **Las credenciales de AWS** las tiene el usuario en `~/.aws/aws_creds.env` (fuera del
 repo). No se han usado todavía: el despliegue crea recursos que cuestan dinero, así que
 cada paso en AWS se confirma con el usuario antes.

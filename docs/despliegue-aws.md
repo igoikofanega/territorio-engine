@@ -402,6 +402,23 @@ falla; el código de salida queda en ECS y los logs, en CloudWatch, una semana.
 **Ojo: desde la primera ejecución, la base de AWS es la buena.** Lo que etiquete o redacte
 la tarea solo está en el volcado de S3. `make volcado-subir` lo pisa con la base local.
 
+### La cuenta y las alertas
+
+- **La cuenta está en el plan gratuito de AWS** (consultado el 2026-12-01: 128,34 $ de
+  crédito). En ese plan AWS no cobra nada, pero **la cuenta se suspende el 2026-12-24**, o
+  antes si se agota el crédito, y con ella la web y la tarea. Pasados 90 días sin pasar al
+  plan de pago, AWS lo borra todo. Para que la web siga, hay que pasar al plan de pago
+  antes de esa fecha; el crédito que quede se sigue aplicando a las facturas hasta que
+  caduque, a los 12 meses de abrir la cuenta.
+- **Presupuesto `territorio-mensual`:** 5 $/mes de coste bruto, sin descontar créditos (si
+  los descontara, no saltaría nunca mientras quede crédito). Avisa por correo al pasar de
+  1 $ real, de 5 $ real y de 5 $ previsto. Lo esperado son menos de 0,50 $.
+- **Contra una avalancha de peticiones**, CloudFront es lo único expuesto: el bucket
+  contesta 403 (AWS no cobra esas peticiones) y la tarea no admite entradas. En el plan
+  gratuito, el peor caso es gastar el crédito y que se cierre la cuenta, no una factura.
+  En el de pago, el tope lo pondría el plan gratuito de tarifa plana de CloudFront (0 $,
+  con WAF y protección DDoS incluidos y sin cargos por exceso). Está pendiente.
+
 ## 9. Fuera de esta cuenta
 
 - **El LLM.** El etiquetado de titulares llama a un proveedor externo (`LLM_BASE_URL`, ver
