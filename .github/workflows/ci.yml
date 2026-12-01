@@ -192,8 +192,11 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Una caché por imagen. Con el ámbito por defecto, compartido, la segunda imagen
+          # en terminar pisaba la caché de la primera, y la siguiente vez el frontend se
+          # recompilaba entero bajo emulación arm64 (~30 min).
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
   desplegar-web:
     # El código del frontend a la web en AWS (docs/despliegue-aws.md, fase B). Sin claves:

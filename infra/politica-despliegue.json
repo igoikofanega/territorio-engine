@@ -73,6 +73,13 @@
       "Resource": "arn:aws:iam::*:role/territorio-*"
     },
     {
+      "Sid": "RolEnlazadoDeEcs",
+      "Effect": "Allow",
+      "Action": "iam:CreateServiceLinkedRole",
+      "Resource": "arn:aws:iam::*:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+      "Condition": { "StringEquals": { "iam:AWSServiceName": "ecs.amazonaws.com" } }
+    },
+    {
       "Sid": "ProveedorGithub",
       "Effect": "Allow",
       "Action": [
