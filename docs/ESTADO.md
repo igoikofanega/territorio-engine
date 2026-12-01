@@ -73,7 +73,11 @@ solo S3 + CloudFront + una tarea Fargate diaria, y la sección 8 lo parte en dos
   `~/.aws/aws_creds.env` exportadas como `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. [`infra/web.yml`](../infra/web.yml)
   en CloudFormation (bucket privado + CloudFront con OAC), y `make web` / `make publicar`.
   La compresión la hace CloudFront en el borde, así que no se sube nada con gzip.
-- **Fase B, el pipeline en Fargate: preparada y ensayada en local (47 s), sin desplegar.**
+- **Fase B, el pipeline en Fargate: infraestructura creada el 2026-12-01** (pila
+  `territorio-pipeline`, con el usuario `territorio-despliegue`, claves en
+  `~/.aws/territorio_creds.env` como `ACCESS_KEY` / `PRIVATE_ACCESS_KEY`). Secreto del LLM
+  en SSM y volcado inicial (79 MB) en el bucket de estado. **Falta la primera ejecución**
+  (`make tarea`), que espera al push de `main`. Ensayada en local en 47 s.
   `infra/pipeline.yml` + `tarea_diaria.py` + el job `desplegar-web` (OIDC) en `ci.yml`.
   Los pasos, en orden, están en la sección 8 de `despliegue-aws.md`. El usuario va a crear
   unas credenciales propias para esto (política en `infra/politica-despliegue.json`), así

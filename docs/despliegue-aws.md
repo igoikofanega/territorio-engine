@@ -1,8 +1,8 @@
 # Despliegue en AWS — servicios y coste
 
 - **Estado:** fase A **desplegada** el 2026-12-01 en <https://d2tsiksydy5vgz.cloudfront.net>
-  (pila `territorio-web`, `eu-west-1`); fase B preparada y ensayada en local, sin
-  desplegar — ver sección 8
+  (pila `territorio-web`, `eu-west-1`); fase B con la infraestructura creada, pendiente
+  de su primera ejecución — ver sección 8
 - **Fecha:** 2026-09-23 · **revisada** 2026-11-30 tras el [ADR 0008](adr/0008-sin-api.md)
 - **Región de referencia:** `eu-west-1` (Irlanda)
 - **Recomendación:** escenario **B-cero**, ≈ 3,37 $/mes
@@ -319,7 +319,7 @@ AWS_PROFILE=… make publicar   # compila el frontend y sube código, capas y da
 - **Salvaguarda:** `make publicar` se niega a subir si faltan los datos o las capas,
   porque el `--delete` de la sincronización vaciaría la web publicada.
 
-### Fase B (preparada, sin desplegar)
+### Fase B (infraestructura creada, primera ejecución pendiente)
 
 ```bash
 make pipeline        # pila infra/pipeline.yml: tarea, programación, rol de GitHub
