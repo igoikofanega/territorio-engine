@@ -1,4 +1,4 @@
-.PHONY: help up down logs build test lint fmt hooks typecheck front-build front-lint front-test front-check check web publicar
+.PHONY: help up down logs build test lint fmt hooks typecheck front-build front-lint front-test front-check check web publicar pipeline secreto-llm volcado-subir tarea tarea-logs
 
 # Node no hace falta en el host: el tooling de frontend corre en un contenedor
 # efímero con el UID del usuario, para no dejar ficheros de root en el repo.
@@ -178,21 +178,52 @@ demografia: ## Descomposición vegetativo vs migratorio → demografia_municipio
 
 # ── Despliegue en AWS (docs/despliegue-aws.md) ──────────────────────────────────────
 # Usa las credenciales del entorno: AWS_PROFILE=... make web
-STACK = territorio-web
+WEB = territorio-web
+PIPELINE = territorio-pipeline
 AWS_REGION ?= eu-west-1
 AWS = aws --region $(AWS_REGION)
-SALIDA = $$($(AWS) cloudformation describe-stacks --stack-name $(STACK) --query "Stacks[0].Outputs[?OutputKey=='$(1)'].OutputValue" --output text)
+# $(call SALIDA,pila,clave): una salida de una pila de CloudFormation.
+SALIDA = $$($(AWS) cloudformation describe-stacks --stack-name $(1) --query "Stacks[0].Outputs[?OutputKey=='$(2)'].OutputValue" --output text)
+# $(call ENV,VAR): el valor de VAR en el .env.
+ENV = $$(grep '^$(1)=' .env | cut -d= -f2-)
 
 web: ## Crea o actualiza la web en AWS: S3 privado + CloudFront (infra/web.yml)
-	$(AWS) cloudformation deploy --stack-name $(STACK) --template-file infra/web.yml
-	@echo "URL: $(call SALIDA,URL)"
+	$(AWS) cloudformation deploy --stack-name $(WEB) --template-file infra/web.yml
+	@echo "URL: $(call SALIDA,$(WEB),URL)"
 
 publicar: front-build ## Compila y sube la web (código, capas y datos) al bucket de `make web`
 	# Sin datos o sin capas, el --delete de abajo vaciaría la web publicada.
 	test -s frontend/dist/datos/provincias.json && test -d frontend/dist/capas/valores
 	# Primero los assets (nombre con hash, inmutables) y después el index.html que los cita.
-	$(AWS) s3 sync frontend/dist/assets "s3://$(call SALIDA,Bucket)/assets" \
+	$(AWS) s3 sync frontend/dist/assets "s3://$(call SALIDA,$(WEB),Bucket)/assets" \
 		--cache-control "public,max-age=31536000,immutable"
-	$(AWS) s3 sync frontend/dist "s3://$(call SALIDA,Bucket)" --exclude "assets/*" --delete \
+	$(AWS) s3 sync frontend/dist "s3://$(call SALIDA,$(WEB),Bucket)" --exclude "assets/*" --delete \
 		--cache-control "public,max-age=300"
-	@echo "Publicado en $(call SALIDA,URL)"
+	@echo "Publicado en $(call SALIDA,$(WEB),URL)"
+
+pipeline: ## Crea o actualiza la tarea diaria y el rol de GitHub (infra/pipeline.yml)
+	vpc=$$($(AWS) ec2 describe-vpcs --filters Name=isDefault,Values=true --query 'Vpcs[0].VpcId' --output text) && \
+	subredes=$$($(AWS) ec2 describe-subnets --filters Name=vpc-id,Values=$$vpc --query 'Subnets[].SubnetId' --output text | tr '\t' ',') && \
+	$(AWS) cloudformation deploy --stack-name $(PIPELINE) --template-file infra/pipeline.yml \
+		--capabilities CAPABILITY_IAM --parameter-overrides \
+		WebBucket=$(call SALIDA,$(WEB),Bucket) VpcId=$$vpc Subnets=$$subredes \
+		LlmBaseUrl=$(call ENV,LLM_BASE_URL) LlmModelo=$(call ENV,LLM_MODELO)
+	@echo "Rol para GitHub (variable AWS_ROLE_ARN): $(call SALIDA,$(PIPELINE),RolGithub)"
+
+secreto-llm: ## Guarda LLM_API_KEY del .env en SSM (SecureString), donde la lee la tarea
+	@$(AWS) ssm put-parameter --name /territorio/llm-api-key --type SecureString --overwrite \
+		--value "$(call ENV,LLM_API_KEY)" --query Version --output text
+
+volcado-subir: ## Sube la base local como punto de partida de la tarea (pisa la de AWS)
+	f=$$(mktemp) && docker compose exec -T db pg_dump -U $${POSTGRES_USER:-territorio} \
+		-d $${POSTGRES_DB:-territorio} --format=custom > $$f && \
+	$(AWS) s3 cp $$f "s3://$(call SALIDA,$(PIPELINE),BucketEstado)/volcado/territorio.pgc"; \
+	r=$$?; rm -f $$f; exit $$r
+
+tarea: ## Lanza la tarea diaria ahora, sin esperar a las 9:00 (logs: make tarea-logs)
+	$(AWS) ecs run-task --cluster territorio --task-definition territorio-pipeline \
+		--launch-type FARGATE --network-configuration "$(call SALIDA,$(PIPELINE),Red)" \
+		--query 'tasks[0].taskArn' --output text
+
+tarea-logs: ## Sigue los logs de la tarea diaria en CloudWatch
+	$(AWS) logs tail /territorio/pipeline --follow --since 1h

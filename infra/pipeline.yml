@@ -1,0 +1,285 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  territorio-engine — fase B: la tarea diaria (Fargate con PostGIS efímero) que restaura el
+  volcado, materializa, vuelve a volcar y publica datos/ en la web; y el rol con el que
+  GitHub Actions despliega el frontend por OIDC, sin claves. Ver docs/despliegue-aws.md.
+
+Parameters:
+  WebBucket:
+    Type: String
+    Description: Bucket de la pila territorio-web (salida Bucket).
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  Subnets:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Subredes públicas (la VPC por defecto sirve). Sin NAT, a propósito.
+  Imagen:
+    Type: String
+    Default: ghcr.io/igoikofanega/territorio-engine/orchestrator:latest
+  ImagenDb:
+    Type: String
+    Default: imresamu/postgis:16-3.4
+  Repositorio:
+    Type: String
+    Default: igoikofanega/territorio-engine
+  LlmBaseUrl:
+    Type: String
+  LlmModelo:
+    Type: String
+  LlmClave:
+    Type: String
+    Default: /territorio/llm-api-key
+    Description: Parámetro SecureString de SSM con la clave del LLM (make secreto-llm).
+
+Resources:
+  # ── Estado: el volcado de la base, lo único que sobrevive a la tarea ─────────────
+  BucketEstado:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      # Un volcado malo se deshace recuperando la versión anterior; una semana basta.
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: versiones-de-una-semana
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /territorio/pipeline
+      RetentionInDays: 7
+
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: territorio
+
+  # Sin reglas de entrada: nada habla con la tarea; ella solo sale (S3, GHCR, el LLM).
+  GrupoSeguridad:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: territorio-pipeline, solo salida
+      VpcId: !Ref VpcId
+
+  # ── Roles ─────────────────────────────────────────────────────────────────────────
+  # El de ejecución lo usa ECS para arrancar (logs, el secreto); el de tarea, el código.
+  RolEjecucion:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+      Policies:
+        - PolicyName: secreto-llm
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameters
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${LlmClave}"
+
+  RolTarea:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+      Policies:
+        - PolicyName: volcado-y-datos
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub "${BucketEstado.Arn}/volcado/*"
+              # En la web solo datos/: el frontend lo despliega el CI y no se toca desde aquí.
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${WebBucket}"
+                Condition:
+                  StringLike: { "s3:prefix": "datos/*" }
+              - Effect: Allow
+                Action: [s3:PutObject, s3:DeleteObject]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${WebBucket}/datos/*"
+
+  # ── La tarea ──────────────────────────────────────────────────────────────────────
+  Tarea:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: territorio-pipeline
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      RuntimePlatform:
+        CpuArchitecture: ARM64
+        OperatingSystemFamily: LINUX
+      Cpu: "2048"
+      Memory: "4096"
+      ExecutionRoleArn: !GetAtt RolEjecucion.Arn
+      TaskRoleArn: !GetAtt RolTarea.Arn
+      ContainerDefinitions:
+        # La base vive y muere con la tarea. No es esencial: la tarea termina cuando
+        # termina el pipeline, no cuando termina ella (que no terminaría nunca).
+        - Name: db
+          Image: !Ref ImagenDb
+          Essential: false
+          Environment:
+            - { Name: POSTGRES_USER, Value: territorio }
+            # Solo escucha en el localhost de la tarea y el grupo no admite entradas.
+            - { Name: POSTGRES_PASSWORD, Value: territorio }
+            - { Name: POSTGRES_DB, Value: territorio }
+          HealthCheck:
+            Command: [CMD-SHELL, pg_isready -U territorio]
+            Interval: 5
+            Timeout: 5
+            Retries: 10
+            StartPeriod: 10
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref Logs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: db
+        - Name: pipeline
+          Image: !Ref Imagen
+          Essential: true
+          DependsOn:
+            - { ContainerName: db, Condition: HEALTHY }
+          Command: [uv, run, python, -m, territorio_pipelines.tarea_diaria]
+          Environment:
+            - Name: DATABASE_URL
+              Value: postgresql+asyncpg://territorio:territorio@localhost:5432/territorio
+            - { Name: BUCKET_ESTADO, Value: !Ref BucketEstado }
+            - { Name: BUCKET_WEB, Value: !Ref WebBucket }
+            - { Name: DATOS_DIR, Value: /tmp/datos }
+            - { Name: LLM_BASE_URL, Value: !Ref LlmBaseUrl }
+            - { Name: LLM_MODELO, Value: !Ref LlmModelo }
+            - { Name: PYTHONUNBUFFERED, Value: "1" }
+          Secrets:
+            - Name: LLM_API_KEY
+              ValueFrom: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${LlmClave}"
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref Logs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: pipeline
+
+  # ── Cada día a las 9:00 de Madrid, como el schedule de etiquetado en local ───────────
+  RolProgramador:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+      Policies:
+        - PolicyName: lanzar-tarea
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ecs:RunTask
+                Resource: !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/territorio-pipeline:*"
+                Condition:
+                  ArnEquals: { "ecs:cluster": !GetAtt Cluster.Arn }
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: [!GetAtt RolEjecucion.Arn, !GetAtt RolTarea.Arn]
+
+  Programacion:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: territorio-diaria
+      ScheduleExpression: cron(0 9 * * ? *)
+      ScheduleExpressionTimezone: Europe/Madrid
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !GetAtt Cluster.Arn
+        RoleArn: !GetAtt RolProgramador.Arn
+        RetryPolicy: { MaximumRetryAttempts: 3 }
+        EcsParameters:
+          TaskDefinitionArn: !Ref Tarea
+          LaunchType: FARGATE
+          PlatformVersion: LATEST
+          NetworkConfiguration:
+            AwsvpcConfiguration:
+              # IP pública en vez de NAT Gateway: el NAT solo costaría más que todo lo demás.
+              AssignPublicIp: ENABLED
+              Subnets: !Ref Subnets
+              SecurityGroups: [!Ref GrupoSeguridad]
+
+  # ── GitHub Actions por OIDC: credenciales de una hora, ninguna clave guardada ────────
+  ProveedorGithub:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  RolGithub:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref ProveedorGithub }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                "token.actions.githubusercontent.com:aud": sts.amazonaws.com
+                # Solo los push a main de este repositorio: ni PRs ni forks.
+                "token.actions.githubusercontent.com:sub": !Sub "repo:${Repositorio}:ref:refs/heads/main"
+      Policies:
+        # Solo el código del frontend. Los datos los publica la tarea diaria.
+        - PolicyName: frontend
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${WebBucket}"
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:s3:::${WebBucket}/assets/*"
+                  - !Sub "arn:${AWS::Partition}:s3:::${WebBucket}/index.html"
+
+Outputs:
+  BucketEstado:
+    Value: !Ref BucketEstado
+  RolGithub:
+    Value: !GetAtt RolGithub.Arn
+  # Para lanzar la tarea a mano (make tarea), con la misma red que la programación.
+  Red:
+    Value: !Sub
+      - "awsvpcConfiguration={subnets=[${S}],securityGroups=[${GrupoSeguridad}],assignPublicIp=ENABLED}"
+      - S: !Join [",", !Ref Subnets]

@@ -26,6 +26,8 @@ dependencies = [
     "rasterio>=1.4",
     "pyproj>=3.6",
     "openai>=1.50",
+    # Solo la tarea diaria en AWS (tarea_diaria.py): volcado y publicación en S3.
+    "boto3>=1.35",
 ]
 
 [dependency-groups]

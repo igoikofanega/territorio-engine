@@ -2,7 +2,14 @@ FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
 # libexpat1: dependencia de runtime de la GDAL que trae la rueda de rasterio (calidad
 # del aire: muestreo de rasters GeoTIFF de la EEA). Sin ella, `import rasterio` falla.
-RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 \
+#
+# postgresql-client-16: pg_dump/pg_restore para la tarea diaria en AWS (tarea_diaria.py),
+# que vuelca y restaura la base efímera. Tiene que ser el 16 del servidor: el pg_dump de
+# bookworm (15) se niega a volcar un servidor más nuevo. Sale del repositorio de PGDG, cuya
+# clave ya trae postgresql-common.
+RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 postgresql-common \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install -y --no-install-recommends postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

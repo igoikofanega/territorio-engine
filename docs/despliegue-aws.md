@@ -1,7 +1,8 @@
 # Despliegue en AWS — servicios y coste
 
 - **Estado:** fase A **desplegada** el 2026-12-01 en <https://d2tsiksydy5vgz.cloudfront.net>
-  (pila `territorio-web`, `eu-west-1`); fase B pendiente — ver sección 8
+  (pila `territorio-web`, `eu-west-1`); fase B preparada y ensayada en local, sin
+  desplegar — ver sección 8
 - **Fecha:** 2026-09-23 · **revisada** 2026-11-30 tras el [ADR 0008](adr/0008-sin-api.md)
 - **Región de referencia:** `eu-west-1` (Irlanda)
 - **Recomendación:** escenario **B-cero**, ≈ 3,37 $/mes
@@ -318,26 +319,83 @@ AWS_PROFILE=… make publicar   # compila el frontend y sube código, capas y da
 - **Salvaguarda:** `make publicar` se niega a subir si faltan los datos o las capas,
   porque el `--delete` de la sincronización vaciaría la web publicada.
 
-### Fase B (pendiente)
+### Fase B (preparada, sin desplegar)
 
-1. **La trampa de los PUT se resuelve contra S3, no contra el disco.** La idea anterior
-   —que `escribir()` no reescriba un fichero idéntico para conservar su fecha— no sirve en
-   B-cero: la tarea Fargate arranca con el disco vacío, así que todos los ficheros son
-   nuevos y `aws s3 sync` los subiría todos. Hay que comparar el MD5 de cada fichero con el
-   ETag que devuelve el listado del bucket (unas 10 peticiones LIST) y subir solo los que
-   difieren.
-2. **El volcado y `raw/` a S3**, y el arranque de la tarea: restaurar Postgres, materializar,
-   publicar, volcar.
-3. **GitHub Actions con OIDC** contra AWS, sin claves guardadas en el repositorio. En la
-   fase A no tiene qué desplegar: el CI no tiene los datos, que salen del pipeline.
+```bash
+make pipeline        # pila infra/pipeline.yml: tarea, programación, rol de GitHub
+make secreto-llm     # LLM_API_KEY del .env → SSM (SecureString, gratis; Secrets Manager no)
+make volcado-subir   # la base local como punto de partida
+make tarea           # lanzarla ya, sin esperar a las 9:00
+make tarea-logs      # y seguirla
+```
+
+**La tarea.** [`infra/pipeline.yml`](../infra/pipeline.yml): una definición Fargate ARM de
+2 vCPU y 4 GB con dos contenedores. `db` es la misma imagen PostGIS que en local, vacía.
+`pipeline` es la imagen del orchestrator que el CI ya publica en GHCR, así que no hace falta
+ECR. Arranca cuando `db` está sano y ejecuta
+[`tarea_diaria.py`](../services/orchestrator/src/territorio_pipelines/tarea_diaria.py):
+
+1. Restaura el volcado desde un bucket de estado privado, con versionado de una semana.
+2. Materializa `noticias_etiquetadas`, `narrativa` y `datos` (lo mismo que los schedules
+   locales, más los ficheros de la web) y comprueba `datos_completos`.
+3. Vuelca la base y la sube.
+4. Publica `datos/` en la web, subiendo solo los ficheros cuyo MD5 no coincide con el ETag
+   de S3 y borrando los huérfanos.
+
+Si falla algo antes del volcado, no se vuelca ni se publica: el volcado y la web de ayer
+siguen intactos. EventBridge Scheduler la lanza cada día a las 9:00 de Madrid.
+
+**Cuatro decisiones con su porqué:**
+
+- **El volcado vive en otro bucket.** En el de la web, CloudFront lo serviría a cualquiera.
+- **IP pública en vez de NAT Gateway**, con un grupo de seguridad sin ninguna regla de
+  entrada. El NAT costaría ~35 $/mes, diez veces todo lo demás.
+- **`datos_completos` se comprueba a mano** tras materializar. Una comprobación bloqueante
+  que falla impide los assets de después, pero el CLI de Dagster sale con 0, y aquí lo de
+  después es la publicación, que Dagster no ve.
+- **`pg_dump` 16 en la imagen.** El cliente de Debian bookworm es el 15 y se niega a volcar
+  un servidor 16; sale del repositorio de PGDG.
+
+**Ensayada en local** contra un PostGIS desechable y el volcado de la base real (79 MB):
+restaurar, materializar, volcar y escribir los 8.818 ficheros lleva **47 segundos**. Las
+dos tandas del LLM no hicieron nada, porque no queda nada pendiente: los 34.126 titulares
+están etiquetados y las 272 narrativas al día. Es decir, **hoy la tarea diaria no tiene
+trabajo nuevo**. Lo que llega a diario son noticias nuevas, y la ingesta de GDELT no está
+programada (un año de Navarra son ~4,5 h de consultas). Programarla es una decisión
+aparte, no de infraestructura.
+
+**Coste revisado.** La sección 4 suponía una hora diaria de Fargate (2,37 $). Con unos
+5 minutos (47 s de trabajo más bajar las dos imágenes) son ~0,20 $/mes, más ~0,01 $ de la
+IP pública. Con la web, el total queda **por debajo de 1 $/mes**, pendiente de medirlo
+con la primera ejecución real.
+
+**GitHub Actions por OIDC.** La pila crea el proveedor OIDC de GitHub y un rol que solo
+puede asumir un push a `main` de este repositorio, y que solo puede escribir `assets/` e
+`index.html` en la web. El job `desplegar-web` de `ci.yml` corre después de todos los demás
+y despliega el frontend sin ninguna clave guardada. Necesita dos variables del repositorio
+(no secretos): `AWS_ROLE_ARN` (la salida `RolGithub`) y `WEB_BUCKET`. Sin ellas el job no
+corre, así que un fork no falla.
+
+**Credenciales para desplegar.** [`infra/politica-despliegue.json`](../infra/politica-despliegue.json)
+es la política para un usuario dedicado a esto, limitada a recursos llamados `territorio-*`.
+No es una política débil: quien puede crear roles para CloudFormation puede darles permisos.
+Por eso es para desplegar la infraestructura, no para el día a día: lo recurrente (la tarea,
+el CI) va con roles de credenciales temporales.
+
+**Fuera de alcance, a propósito.** `raw/` no se sube: la tarea diaria no lo lee, y
+reconstruir la matriz desde cero sigue siendo cosa de local. Tampoco hay alerta si la tarea
+falla; el código de salida queda en ECS y los logs, en CloudWatch, una semana.
+
+**Ojo: desde la primera ejecución, la base de AWS es la buena.** Lo que etiquete o redacte
+la tarea solo está en el volcado de S3. `make volcado-subir` lo pisa con la base local.
 
 ## 9. Fuera de esta cuenta
 
 - **El LLM.** El etiquetado de titulares llama a un proveedor externo (`LLM_BASE_URL`, ver
   [ADR 0005](adr/0005-capa-de-noticias-y-llm.md)), con tanda diaria de 2.000. Depende del
   proveedor y no está en ninguna cifra de esta nota.
-- **El dominio.** 12–15 $/año según extensión. La zona alojada de Route 53 (0,50 $/mes) sí
-  está contada.
+- **El dominio.** 12–15 $/año según extensión, más 0,50 $/mes de zona alojada en Route 53
+  (contada en la sección 4; sin dominio no hace falta).
 
 ---
 

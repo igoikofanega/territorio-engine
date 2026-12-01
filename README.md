@@ -429,7 +429,9 @@ is done, what is next, and the known debt.
 ```
 ├── db/init/            # PostGIS extensions, run once on volume creation
 ├── docs/               # architecture, matrix spec, ADRs, design system
-├── infra/web.yml       # AWS: private S3 + CloudFront (CloudFormation), see docs/despliegue-aws.md
+├── infra/              # AWS (CloudFormation), see docs/despliegue-aws.md
+│   ├── web.yml         # private S3 + CloudFront
+│   └── pipeline.yml    # daily Fargate task with ephemeral PostGIS + GitHub OIDC role
 ├── raw/                # immutable landing zone (git-ignored)
 ├── services/
 │   ├── orchestrator/   # Dagster + Alembic + ML — the only writer

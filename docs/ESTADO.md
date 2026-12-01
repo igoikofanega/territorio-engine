@@ -73,10 +73,13 @@ solo S3 + CloudFront + una tarea Fargate diaria, y la sección 8 lo parte en dos
   `~/.aws/aws_creds.env` exportadas como `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. [`infra/web.yml`](../infra/web.yml)
   en CloudFormation (bucket privado + CloudFront con OAC), y `make web` / `make publicar`.
   La compresión la hace CloudFront en el borde, así que no se sube nada con gzip.
-- **Fase B, el pipeline en Fargate.** La trampa de los PUT (~1,50 $/mes) se resuelve
-  comparando el MD5 con el ETag de S3. Que `escribir()` no reescriba ficheros idénticos,
-  como decía la versión anterior, no sirve porque la tarea arranca con el disco vacío.
-  Después vienen el volcado y `raw/` en S3, y OIDC para GitHub Actions.
+- **Fase B, el pipeline en Fargate: preparada y ensayada en local (47 s), sin desplegar.**
+  `infra/pipeline.yml` + `tarea_diaria.py` + el job `desplegar-web` (OIDC) en `ci.yml`.
+  Los pasos, en orden, están en la sección 8 de `despliegue-aws.md`. El usuario va a crear
+  unas credenciales propias para esto (política en `infra/politica-despliegue.json`), así
+  que **la fase B no se despliega con las claves de admin** de `aws_creds.env`. Antes de
+  `make tarea`, `main` tiene que estar subido: la tarea usa la imagen `:latest` de GHCR, y
+  hasta entonces esa imagen no trae ni `tarea_diaria.py` ni `pg_dump` 16.
 
 **Las credenciales de AWS** las tiene el usuario en `~/.aws/aws_creds.env` (fuera del
 repo). No se han usado todavía: el despliegue crea recursos que cuestan dinero, así que
