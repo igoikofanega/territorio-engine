@@ -76,8 +76,9 @@ solo S3 + CloudFront + una tarea Fargate diaria, y la sección 8 lo parte en dos
 - **Fase B, el pipeline en Fargate: infraestructura creada el 2026-12-01** (pila
   `territorio-pipeline`, con el usuario `territorio-despliegue`, claves en
   `~/.aws/territorio_creds.env` como `ACCESS_KEY` / `PRIVATE_ACCESS_KEY`). Secreto del LLM
-  en SSM y volcado inicial (79 MB) en el bucket de estado. **Falta la primera ejecución**
-  (`make tarea`), que espera al push de `main`. Ensayada en local en 47 s.
+  en SSM y volcado inicial (79 MB) en el bucket de estado. **Primera ejecución real: 2 min
+  11 s, salida 0, 0 ficheros subidos** (nada había cambiado). Corre cada día a las 9:00.
+  El despliegue del frontend por OIDC desde GitHub Actions también funciona.
   `infra/pipeline.yml` + `tarea_diaria.py` + el job `desplegar-web` (OIDC) en `ci.yml`.
   Los pasos, en orden, están en la sección 8 de `despliegue-aws.md`. El usuario va a crear
   unas credenciales propias para esto (política en `infra/politica-despliegue.json`), así

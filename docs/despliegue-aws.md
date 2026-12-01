@@ -1,8 +1,8 @@
 # Despliegue en AWS — servicios y coste
 
 - **Estado:** fase A **desplegada** el 2026-12-01 en <https://d2tsiksydy5vgz.cloudfront.net>
-  (pila `territorio-web`, `eu-west-1`); fase B con la infraestructura creada, pendiente
-  de su primera ejecución — ver sección 8
+  (pila `territorio-web`, `eu-west-1`); fase B **desplegada** el mismo día (pila
+  `territorio-pipeline`, tarea diaria a las 9:00) — ver sección 8
 - **Fecha:** 2026-09-23 · **revisada** 2026-11-30 tras el [ADR 0008](adr/0008-sin-api.md)
 - **Región de referencia:** `eu-west-1` (Irlanda)
 - **Recomendación:** escenario **B-cero**, ≈ 3,37 $/mes
@@ -319,7 +319,7 @@ AWS_PROFILE=… make publicar   # compila el frontend y sube código, capas y da
 - **Salvaguarda:** `make publicar` se niega a subir si faltan los datos o las capas,
   porque el `--delete` de la sincronización vaciaría la web publicada.
 
-### Fase B (infraestructura creada, primera ejecución pendiente)
+### Fase B (desplegada)
 
 ```bash
 make pipeline        # pila infra/pipeline.yml: tarea, programación, rol de GitHub
@@ -364,10 +364,23 @@ trabajo nuevo**. Lo que llega a diario son noticias nuevas, y la ingesta de GDEL
 programada (un año de Navarra son ~4,5 h de consultas). Programarla es una decisión
 aparte, no de infraestructura.
 
-**Coste revisado.** La sección 4 suponía una hora diaria de Fargate (2,37 $). Con unos
-5 minutos (47 s de trabajo más bajar las dos imágenes) son ~0,20 $/mes, más ~0,01 $ de la
-IP pública. Con la web, el total queda **por debajo de 1 $/mes**, pendiente de medirlo
-con la primera ejecución real.
+**Primera ejecución real (2026-12-01): 2 min 11 s, salida 0.** Bajar las imágenes y
+arrancar la base, 44 s; restaurar, materializar, volcar y publicar, 87 s. La publicación
+comparó los 8.818 ficheros con S3 y **subió 0**: nada había cambiado desde la publicación
+manual, así que tampoco hubo ningún PUT.
+
+**Coste revisado.** La sección 4 suponía una hora diaria de Fargate (2,37 $). Con 2,2
+minutos al día son **~0,09 $/mes**, más céntimos de IP pública, logs y S3. Con la web, el
+total queda **por debajo de 0,50 $/mes**.
+
+**Dos cosas que solo aparecieron al desplegar:**
+
+- **El rol enlazado de ECS.** En una cuenta en la que nunca se ha usado ECS no existe, y
+  `RunTask` falla. ECS lo crea solo, pero solo si quien llama puede crear roles enlazados;
+  la política de despliegue ya incluye ese permiso, limitado a ese rol.
+- **El sub del token de GitHub.** GitHub usa ahora un *sujeto inmutable* con los ids
+  numéricos del dueño y del repositorio (`repo:dueño@id/repo@id:ref:…`). Con el formato
+  antiguo, AWS rechaza el token.
 
 **GitHub Actions por OIDC.** La pila crea el proveedor OIDC de GitHub y un rol que solo
 puede asumir un push a `main` de este repositorio, y que solo puede escribir `assets/` e
