@@ -1,7 +1,7 @@
 # Despliegue en AWS — servicios y coste
 
-- **Estado:** fase A preparada (`infra/web.yml`, `make web`, `make publicar`), sin desplegar
-  — ver sección 8
+- **Estado:** fase A **desplegada** el 2026-12-01 en <https://d2tsiksydy5vgz.cloudfront.net>
+  (pila `territorio-web`, `eu-west-1`); fase B pendiente — ver sección 8
 - **Fecha:** 2026-09-23 · **revisada** 2026-11-30 tras el [ADR 0008](adr/0008-sin-api.md)
 - **Región de referencia:** `eu-west-1` (Irlanda)
 - **Recomendación:** escenario **B-cero**, ≈ 3,37 $/mes
@@ -284,7 +284,13 @@ corre en el navegador (ADR 0008), así que B-cero se parte en dos fases independ
 - **Fase B — el pipeline en AWS.** La tarea Fargate diaria. Solo añade frescura automática
   de los datos; sin ella, los datos se actualizan cuando se vuelve a publicar.
 
-### Fase A (preparada)
+### Fase A (desplegada)
+
+Comprobado sobre la URL pública: el mapa pinta los 272 polígonos de Navarra y el buscador
+responde, sin errores en consola y sin ninguna respuesta 4xx. Los JSON llegan comprimidos
+con Brotli (`indice.json`, de 682 KB), y el bucket, pedido directamente, contesta 403.
+Al desplegar salió una petición a `/favicon.ico` que S3 contestaba con un 403 (Vite, en
+local, la tapaba); `index.html` declara ahora un icono vacío.
 
 ```bash
 AWS_PROFILE=… make web        # crea o actualiza la pila: infra/web.yml

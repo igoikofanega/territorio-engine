@@ -67,7 +67,10 @@ línea de tiempo bajo el mapa y la capa «Cuánta duda»), que llevaba tres mese
 [`despliegue-aws.md`](despliegue-aws.md) está revisado: B-cero queda en **≈ 3,37 $/mes**,
 solo S3 + CloudFront + una tarea Fargate diaria, y la sección 8 lo parte en dos fases.
 
-- **Fase A, la web (preparada el 2026-12-01, sin desplegar).** [`infra/web.yml`](../infra/web.yml)
+- **Fase A, la web: desplegada el 2026-12-01** en <https://d2tsiksydy5vgz.cloudfront.net>
+  (pila `territorio-web`, cuenta del usuario, `eu-west-1`). Para republicar:
+  `make datos capas` y luego `make publicar` con las credenciales de
+  `~/.aws/aws_creds.env` exportadas como `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. [`infra/web.yml`](../infra/web.yml)
   en CloudFormation (bucket privado + CloudFront con OAC), y `make web` / `make publicar`.
   La compresión la hace CloudFront en el borde, así que no se sube nada con gzip.
 - **Fase B, el pipeline en Fargate.** La trampa de los PUT (~1,50 $/mes) se resuelve
