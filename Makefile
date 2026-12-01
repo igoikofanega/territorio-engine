@@ -1,4 +1,4 @@
-.PHONY: help up down logs build test lint fmt hooks typecheck front-lint front-test front-check check
+.PHONY: help up down logs build test lint fmt hooks typecheck front-build front-lint front-test front-check check web publicar
 
 # Node no hace falta en el host: el tooling de frontend corre en un contenedor
 # efímero con el UID del usuario, para no dejar ficheros de root en el repo.
@@ -34,7 +34,7 @@ fmt: ## Formatea el código
 typecheck: ## Comprobación de tipos (mypy) de los servicios Python
 	cd services/orchestrator && uv run mypy
 
-front-build: ## Build de producción (temporal, para medir tamaño de bundle)
+front-build: ## Build de producción → frontend/dist (incluye capas/ y datos/ de public/)
 	$(NODE_RUN) sh -c "npm ci --silent && npx vite build"
 
 front-lint: ## Lint + tipos del frontend (en contenedor)
@@ -175,3 +175,24 @@ inflexiones: ## Puntos de inflexión de la población (change points) → inflex
 
 demografia: ## Descomposición vegetativo vs migratorio → demografia_municipio
 	docker compose run --rm orchestrator uv run dagster asset materialize --select demografia -m territorio_pipelines.definitions
+
+# ── Despliegue en AWS (docs/despliegue-aws.md) ──────────────────────────────────────
+# Usa las credenciales del entorno: AWS_PROFILE=... make web
+STACK = territorio-web
+AWS_REGION ?= eu-west-1
+AWS = aws --region $(AWS_REGION)
+SALIDA = $$($(AWS) cloudformation describe-stacks --stack-name $(STACK) --query "Stacks[0].Outputs[?OutputKey=='$(1)'].OutputValue" --output text)
+
+web: ## Crea o actualiza la web en AWS: S3 privado + CloudFront (infra/web.yml)
+	$(AWS) cloudformation deploy --stack-name $(STACK) --template-file infra/web.yml
+	@echo "URL: $(call SALIDA,URL)"
+
+publicar: front-build ## Compila y sube la web (código, capas y datos) al bucket de `make web`
+	# Sin datos o sin capas, el --delete de abajo vaciaría la web publicada.
+	test -s frontend/dist/datos/provincias.json && test -d frontend/dist/capas/valores
+	# Primero los assets (nombre con hash, inmutables) y después el index.html que los cita.
+	$(AWS) s3 sync frontend/dist/assets "s3://$(call SALIDA,Bucket)/assets" \
+		--cache-control "public,max-age=31536000,immutable"
+	$(AWS) s3 sync frontend/dist "s3://$(call SALIDA,Bucket)" --exclude "assets/*" --delete \
+		--cache-control "public,max-age=300"
+	@echo "Publicado en $(call SALIDA,URL)"

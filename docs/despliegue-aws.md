@@ -1,6 +1,7 @@
 # Despliegue en AWS — servicios y coste
 
-- **Estado:** valoración, sin decisión tomada
+- **Estado:** fase A preparada (`infra/web.yml`, `make web`, `make publicar`), sin desplegar
+  — ver sección 8
 - **Fecha:** 2026-09-23 · **revisada** 2026-11-30 tras el [ADR 0008](adr/0008-sin-api.md)
 - **Región de referencia:** `eu-west-1` (Irlanda)
 - **Recomendación:** escenario **B-cero**, ≈ 3,37 $/mes
@@ -132,9 +133,9 @@ Más el dominio: 12–15 $ al año si se quiere nombre propio.
 > **La trampa de los PUT.** Son ~10.000 ficheros (8.818 de datos y 1.188 de capas). Subirlos
 > todos cada día son ~300.000 PUT al mes, unos **1,50 $** a 0,005 $ por millar: casi la mitad
 > de la factura, por reescribir ficheros idénticos. Con 24 capas era despreciable; con un
-> fichero por municipio no lo es. El remedio es que el pipeline no reescriba un fichero cuyo
-> contenido no cambia (así conserva su fecha) y subir con `aws s3 sync`, que entonces solo
-> sube lo modificado. Está en el paso 1 de la sección 8.
+> fichero por municipio no lo es. El remedio es subir solo los ficheros cuyo MD5 no coincide
+> con el ETag que ya tiene S3: comparar fechas no sirve, porque la tarea arranca con el disco
+> vacío. Está en la fase B de la sección 8.
 > *(Tarifa de PUT no verificada contra el Price List API.)*
 
 ### Topología
@@ -273,22 +274,56 @@ parte del tiempo no recibe tráfico.
 La latencia extra desde España son unos 30 ms, y CloudFront la absorbe para todo lo
 estático — que aquí, con las capas fuera de la API, es casi todo.
 
-## 8. Qué hacer antes de tocar AWS
+## 8. El despliegue, en dos fases
 
-Los tres primeros puntos de la versión anterior de esta lista ya están hechos: las capas
-son ficheros (ADR 0007), la ficha está materializada (ADR 0006) y `/recomendar` corre en el
-navegador sobre un índice estático (ADR 0008). Queda:
+Las capas son ficheros (ADR 0007), la ficha está materializada (ADR 0006) y `/recomendar`
+corre en el navegador (ADR 0008), así que B-cero se parte en dos fases independientes:
 
-1. **No reescribir los ficheros que no cambian.** `escribir()` (en `capas_io.py` y
-   `datos.py`) compara con lo que hay en disco y no toca un fichero idéntico. Sin eso, la
-   subida diaria cuesta ~1,50 $/mes en PUT (sección 4).
-2. **Compilar el frontend.** `npm run build` en lugar de `npm run dev`. Ya no hay base de
-   API que configurar.
-3. **Comprimir al subir.** `Content-Encoding: gzip` en los JSON: las fichas pasan de 37,6 MB
-   a 12,5 MB y el índice de recomendación de 682 KB a 216 KB.
-4. **Terraform o CDK para todo lo anterior, y GitHub Actions con OIDC** contra AWS, sin
-   claves de acceso guardadas en el repositorio. Es la parte que no se puede improvisar en
-   una entrevista, y no cuesta dinero.
+- **Fase A — la web.** S3 + CloudFront, publicada a mano desde local. Es lo que hace el
+  proyecto visitable, y cuesta prácticamente cero.
+- **Fase B — el pipeline en AWS.** La tarea Fargate diaria. Solo añade frescura automática
+  de los datos; sin ella, los datos se actualizan cuando se vuelve a publicar.
+
+### Fase A (preparada)
+
+```bash
+AWS_PROFILE=… make web        # crea o actualiza la pila: infra/web.yml
+AWS_PROFILE=… make publicar   # compila el frontend y sube código, capas y datos
+```
+
+- **Plantilla:** [`infra/web.yml`](../infra/web.yml), CloudFormation. Un bucket privado
+  (todo el acceso público bloqueado), CloudFront con *Origin Access Control* como único
+  lector, HTTPS obligatorio y la política gestionada de cabeceras de seguridad. Pasa
+  `cfn-lint`.
+- **Por qué CloudFormation y no Terraform o CDK.** Es la propia plataforma: no hay que
+  instalar nada, ni guardar un fichero de estado, ni hacer el *bootstrap* de CDK (que crea
+  su propio bucket y repositorio). Para cuatro recursos, cualquier otra herramienta es una
+  dependencia más sin nada que la compense.
+- **Compresión: en el borde, no al subir.** La versión anterior de esta lista proponía
+  subir los JSON ya comprimidos con gzip. No hace falta: CloudFront comprime con gzip o
+  Brotli cualquier respuesta de entre 1 KB y 10 MB si el navegador lo acepta, y aquí ningún
+  fichero pasa de 1 MB. Basta con `Compress: true`.
+- **Caché.** `assets/` lleva hash en el nombre y se sirve como inmutable durante un año; todo
+  lo demás (`index.html`, capas y datos) con `max-age=300`. Una publicación nueva está
+  visible en cinco minutos, sin invalidaciones.
+- **Coste:** ~93 MB en S3 (0,002 $/mes) y CloudFront dentro de la cuota permanente. Cada
+  publicación sube los ~10.000 ficheros (la compilación les pone fecha nueva), unos 0,05 $
+  en PUT. Sin dominio propio la URL es la de `*.cloudfront.net`, y no hace falta Route 53.
+- **Salvaguarda:** `make publicar` se niega a subir si faltan los datos o las capas,
+  porque el `--delete` de la sincronización vaciaría la web publicada.
+
+### Fase B (pendiente)
+
+1. **La trampa de los PUT se resuelve contra S3, no contra el disco.** La idea anterior
+   —que `escribir()` no reescriba un fichero idéntico para conservar su fecha— no sirve en
+   B-cero: la tarea Fargate arranca con el disco vacío, así que todos los ficheros son
+   nuevos y `aws s3 sync` los subiría todos. Hay que comparar el MD5 de cada fichero con el
+   ETag que devuelve el listado del bucket (unas 10 peticiones LIST) y subir solo los que
+   difieren.
+2. **El volcado y `raw/` a S3**, y el arranque de la tarea: restaurar Postgres, materializar,
+   publicar, volcar.
+3. **GitHub Actions con OIDC** contra AWS, sin claves guardadas en el repositorio. En la
+   fase A no tiene qué desplegar: el CI no tiene los datos, que salen del pipeline.
 
 ## 9. Fuera de esta cuenta
 

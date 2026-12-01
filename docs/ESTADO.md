@@ -65,13 +65,15 @@ línea de tiempo bajo el mapa y la capa «Cuánta duda»), que llevaba tres mese
 ### Por dónde seguir: el despliegue
 
 [`despliegue-aws.md`](despliegue-aws.md) está revisado: B-cero queda en **≈ 3,37 $/mes**,
-solo S3 + CloudFront + una tarea Fargate diaria. Antes de tocar AWS (sección 8):
+solo S3 + CloudFront + una tarea Fargate diaria, y la sección 8 lo parte en dos fases.
 
-1. **Que `escribir()` no reescriba ficheros idénticos.** Sin eso, subir ~10.000 ficheros
-   al día son ~1,50 $/mes en PUT de S3, casi la mitad de la factura.
-2. `npm run build` en lugar de `npm run dev`.
-3. `Content-Encoding: gzip` al subir.
-4. Terraform o CDK, y GitHub Actions con OIDC.
+- **Fase A, la web (preparada el 2026-12-01, sin desplegar).** [`infra/web.yml`](../infra/web.yml)
+  en CloudFormation (bucket privado + CloudFront con OAC), y `make web` / `make publicar`.
+  La compresión la hace CloudFront en el borde, así que no se sube nada con gzip.
+- **Fase B, el pipeline en Fargate.** La trampa de los PUT (~1,50 $/mes) se resuelve
+  comparando el MD5 con el ETag de S3. Que `escribir()` no reescriba ficheros idénticos,
+  como decía la versión anterior, no sirve porque la tarea arranca con el disco vacío.
+  Después vienen el volcado y `raw/` en S3, y OIDC para GitHub Actions.
 
 **Las credenciales de AWS** las tiene el usuario en `~/.aws/aws_creds.env` (fuera del
 repo). No se han usado todavía: el despliegue crea recursos que cuestan dinero, así que
